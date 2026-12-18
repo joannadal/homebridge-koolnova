@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-18
+
+### Changed
+
+- On/off thermostats (`thermostatControl: "onOff"`) now offer Off and Auto (on, in the mode of the
+  installation) instead of switching between Off/Heat and Off/Cool with the mode: the Home app does not
+  refresh the menu options of a thermostat it already knows, so they must never change.
+- Each `thermostatControl` style publishes its own thermostat service, so that the Home app reads the menu
+  options afresh. Changing the option keeps rooms and names; scenes and automations with the thermostats must
+  be set up again.
+
 ## [1.3.0] - 2026-12-18
 
 ### Added
@@ -97,6 +108,7 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.3.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.1
 [1.3.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.0
 [1.2.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.2.0
 [1.1.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.1.1

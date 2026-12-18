@@ -344,25 +344,28 @@ function captureHapWarnings() {
   };
 }
 
-test('on/off thermostats only offer Off and the state of the current mode', async () => {
+test('on/off thermostats offer Off and Auto: Auto means on, in the mode of the installation', async () => {
   await start({ thermostatControl: 'onOff' });
-  assert.deepEqual(targetOf('Living room').props.validValues, [T.OFF, T.HEAT]);
-  assert.equal(await targetOf('Living room').handleGetRequest(), T.HEAT);
+  assert.equal(zone('Living room').service.subtype, 'on-off');
+  assert.deepEqual(targetOf('Living room').props.validValues, [T.OFF, T.AUTO]);
+  assert.equal(await targetOf('Living room').handleGetRequest(), T.AUTO);
   assert.equal(await targetOf('Office').handleGetRequest(), T.OFF);
+  const current = zone('Living room').service.getCharacteristic(C.CurrentHeatingCoolingState);
+  assert.equal(await current.handleGetRequest(), CUR.HEAT); // the colour still tells heating from cooling
 });
 
 test('on/off thermostats turn the zone on and off without changing the mode', async () => {
-  await start({ thermostatControl: 'onOff', modes: { heat: '2' } });
-  await targetOf('Office').handleSetRequest(T.HEAT);
-  assert.deepEqual(mock.patches, [{ zone: 3, status: '03' }]); // no mode change, even with heat: '2'
+  await start({ thermostatControl: 'onOff', modes: { auto: '1' } });
+  await targetOf('Office').handleSetRequest(T.AUTO);
+  assert.deepEqual(mock.patches, [{ zone: 3, status: '03' }]); // no mode change, even with auto: '1'
   mock.patches = [];
-  await targetOf('Living room').handleSetRequest(T.HEAT); // already on
+  await targetOf('Living room').handleSetRequest(T.AUTO); // already on
   assert.deepEqual(mock.patches, []);
   await targetOf('Living room').handleSetRequest(T.OFF);
   assert.deepEqual(mock.patches, [{ zone: 1, status: '02' }]);
 });
 
-test('on/off thermostats switch from Heat to Cool when the mode changes, without HAP warnings', async () => {
+test('the menu of on/off thermostats never changes, whatever the mode (no HAP warnings)', async () => {
   await start({ thermostatControl: 'onOff' });
   const capture = captureHapWarnings();
   try {
@@ -371,10 +374,21 @@ test('on/off thermostats switch from Heat to Cool when the mode changes, without
   } finally {
     capture.restore();
   }
-  assert.deepEqual(targetOf('Living room').props.validValues, [T.OFF, T.COOL]);
-  assert.equal(targetOf('Living room').value, T.COOL);
-  assert.equal(targetOf('Office').value, T.OFF);
+  assert.deepEqual(targetOf('Living room').props.validValues, [T.OFF, T.AUTO]);
+  assert.equal(targetOf('Living room').value, T.AUTO);
+  assert.equal(zone('Living room').service.getCharacteristic(C.CurrentHeatingCoolingState).value, CUR.COOL);
   assert.deepEqual(capture.warnings, []);
+});
+
+test('changing the thermostat control style replaces the thermostat service', async () => {
+  const homebridge = createHomebridge();
+  const cached = new FakePlatformAccessory('Living room', hap.uuid.generate('homebridge-koolnova:zone:1'));
+  const old = cached.addService(S.Thermostat, 'Living room');
+  await start({ thermostatControl: 'onOff' }, homebridge, [cached]);
+  const thermostats = () => cached.services.filter((s) => s.UUID === S.Thermostat.UUID);
+  assert.equal(thermostats().length, 1);
+  assert.notEqual(thermostats()[0], old);
+  assert.equal(thermostats()[0].subtype, 'on-off');
 });
 
 const modeSwitch = (mode) =>
@@ -405,7 +419,8 @@ test('turning a mode switch on changes the mode; the current one cannot be turne
   assert.deepEqual(mock.patches, [{ unit: 9001, mode: '1' }]);
   assert.equal(modeSwitch('1').getCharacteristic(C.On).value, true);
   assert.equal(modeSwitch('4').getCharacteristic(C.On).value, false);
-  assert.equal(targetOf('Living room').value, T.COOL); // the thermostats follow the mode
+  assert.equal(targetOf('Living room').value, T.AUTO);
+  assert.equal(zone('Living room').service.getCharacteristic(C.CurrentHeatingCoolingState).value, CUR.COOL);
   mock.patches = [];
   await modeSwitch('1').getCharacteristic(C.On).handleSetRequest(false);
   assert.deepEqual(mock.patches, []);

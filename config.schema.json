@@ -42,7 +42,7 @@
             "enum": ["onOff"]
           }
         ],
-        "description": "With on and off only, the menu offers Off and Heat while the installation is in a heating mode, or Off and Cool in a cooling mode."
+        "description": "With on and off only, the menu offers Off and Auto, which means on in the mode of the installation. Changing this option replaces the thermostats in the Home app (rooms and names are kept; scenes and automations with them must be set up again)."
       },
       "modes": {
         "title": "Koolnova mode for each HomeKit mode",
