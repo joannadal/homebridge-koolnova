@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-18
+
+### Added
+
+- Optional mode switches (`modeSwitches`, `modeSwitchesName`, `modeSwitchModes`, `modeSwitchNames`): one
+  switch per Koolnova mode, only one of them on, to choose the mode of the installation from the Home app,
+  Siri, scenes and automations.
+- Only the modes enabled in the installation (as in the Koolnova app, read from Koolnova) are offered by the
+  mode switches and by the thermostats' Heat, Cool and Auto; a warning is logged if `modes` points to a
+  disabled mode.
+- `thermostatControl: "onOff"`: the thermostats only turn their zone on and off, offering Off and Heat in
+  heating modes or Off and Cool in cooling modes, and follow the mode of the installation by themselves.
+
+### Changed
+
+- Services added to an accessory get a visible name (ConfiguredName), so that the Home app does not show
+  them as "Switch 1", "Switch 2"…
+
 ## [1.2.0] - 2026-12-18
 
 ### Added
@@ -79,6 +97,7 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.3.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.0
 [1.2.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.2.0
 [1.1.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.1.1
 [1.1.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.1.0

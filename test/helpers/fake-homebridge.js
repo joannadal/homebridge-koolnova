@@ -23,6 +23,10 @@ class FakePlatformAccessory {
     return this._accessory.addService(...args);
   }
 
+  get services() {
+    return this._accessory.services;
+  }
+
   getServiceById(service, subtype) {
     return this._accessory.getServiceById(service, subtype);
   }

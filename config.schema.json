@@ -31,6 +31,19 @@
         "maximum": 600,
         "description": "How often the state is read from Koolnova (one request per installation). Changes made from the wall thermostats or the Koolnova app reach HomeKit within this time."
       },
+      "thermostatControl": {
+        "title": "Thermostat mode menu",
+        "type": "string",
+        "default": "modes",
+        "oneOf": [
+          { "title": "Heat, Cool and Auto choose the Koolnova mode", "enum": ["modes"] },
+          {
+            "title": "Only turn the zone on and off (choose the mode with the mode switches)",
+            "enum": ["onOff"]
+          }
+        ],
+        "description": "With on and off only, the menu offers Off and Heat while the installation is in a heating mode, or Off and Cool in a cooling mode."
+      },
       "modes": {
         "title": "Koolnova mode for each HomeKit mode",
         "type": "object",
@@ -96,6 +109,54 @@
         "default": false,
         "description": "Low, medium, high or auto. It matters in the modes that blow air. Turning the fan on or off turns the zone on or off."
       },
+      "modeSwitches": {
+        "title": "Add mode switches",
+        "type": "boolean",
+        "default": false,
+        "description": "One switch per Koolnova mode, only one of them on, to choose the mode of the installation from the Home app, Siri, scenes and automations."
+      },
+      "modeSwitchesName": {
+        "title": "Name of the mode switches accessory",
+        "type": "string",
+        "placeholder": "Climate mode"
+      },
+      "modeSwitchModes": {
+        "title": "Modes with a switch",
+        "type": "array",
+        "uniqueItems": true,
+        "description": "Leave empty for all. Only the modes enabled in the installation (as in the Koolnova app) get a switch.",
+        "items": {
+          "type": "string",
+          "enum": ["1", "2", "4", "5", "6"],
+          "enumNames": [
+            "Cool (air conditioning)",
+            "Heat (hot air)",
+            "Radiant floor heating",
+            "Radiant floor cooling + cold air",
+            "Radiant floor heating + hot air"
+          ]
+        }
+      },
+      "modeSwitchNames": {
+        "title": "Names of the mode switches",
+        "type": "object",
+        "description": "Optional. Letters, numbers and spaces (HomeKit does not accept symbols such as + in names).",
+        "properties": {
+          "1": { "title": "Cool (air conditioning)", "type": "string", "placeholder": "Air conditioning" },
+          "2": { "title": "Heat (hot air)", "type": "string", "placeholder": "Hot air heating" },
+          "4": { "title": "Radiant floor heating", "type": "string", "placeholder": "Radiant floor heating" },
+          "5": {
+            "title": "Radiant floor cooling + cold air",
+            "type": "string",
+            "placeholder": "Floor cooling and cold air"
+          },
+          "6": {
+            "title": "Radiant floor heating + hot air",
+            "type": "string",
+            "placeholder": "Floor heating and hot air"
+          }
+        }
+      },
       "connectionSensor": {
         "title": "Add a connection sensor",
         "type": "boolean",
@@ -157,10 +218,26 @@
       "title": "Koolnova account",
       "items": ["username", "password"]
     },
+    "thermostatControl",
     {
       "type": "fieldset",
       "title": "HomeKit modes",
-      "items": ["modes.heat", "modes.cool", "modes.auto"]
+      "items": ["modes.heat", "modes.cool", "modes.auto"],
+      "condition": { "functionBody": "return model.thermostatControl !== 'onOff';" }
+    },
+    "modeSwitches",
+    {
+      "type": "fieldset",
+      "items": [
+        "modeSwitchesName",
+        { "key": "modeSwitchModes", "type": "checkboxes" },
+        "modeSwitchNames.1",
+        "modeSwitchNames.2",
+        "modeSwitchNames.4",
+        "modeSwitchNames.5",
+        "modeSwitchNames.6"
+      ],
+      "condition": { "functionBody": "return model.modeSwitches === true;" }
     },
     "pollInterval",
     "tileColour",

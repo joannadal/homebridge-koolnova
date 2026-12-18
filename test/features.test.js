@@ -326,3 +326,150 @@ test('a cached connection sensor reports an outage that started before Homebridg
   assert.equal(platform.startupSensors.length, 0);
   assert.equal(await state.handleGetRequest(), CONTACT_DETECTED);
 });
+
+// --- On/off thermostats and mode switches ---------------------------------------------------------
+
+const targetOf = (name) => zone(name).service.getCharacteristic(C.TargetHeatingCoolingState);
+
+/** Collects the warnings that HAP prints about invalid characteristic values. */
+function captureHapWarnings() {
+  const warnings = [];
+  const original = { warn: console.warn, log: console.log, error: console.error };
+  for (const level of Object.keys(original)) {
+    console[level] = (...args) => warnings.push(args.join(' '));
+  }
+  return {
+    warnings,
+    restore: () => Object.assign(console, original),
+  };
+}
+
+test('on/off thermostats only offer Off and the state of the current mode', async () => {
+  await start({ thermostatControl: 'onOff' });
+  assert.deepEqual(targetOf('Living room').props.validValues, [T.OFF, T.HEAT]);
+  assert.equal(await targetOf('Living room').handleGetRequest(), T.HEAT);
+  assert.equal(await targetOf('Office').handleGetRequest(), T.OFF);
+});
+
+test('on/off thermostats turn the zone on and off without changing the mode', async () => {
+  await start({ thermostatControl: 'onOff', modes: { heat: '2' } });
+  await targetOf('Office').handleSetRequest(T.HEAT);
+  assert.deepEqual(mock.patches, [{ zone: 3, status: '03' }]); // no mode change, even with heat: '2'
+  mock.patches = [];
+  await targetOf('Living room').handleSetRequest(T.HEAT); // already on
+  assert.deepEqual(mock.patches, []);
+  await targetOf('Living room').handleSetRequest(T.OFF);
+  assert.deepEqual(mock.patches, [{ zone: 1, status: '02' }]);
+});
+
+test('on/off thermostats switch from Heat to Cool when the mode changes, without HAP warnings', async () => {
+  await start({ thermostatControl: 'onOff' });
+  const capture = captureHapWarnings();
+  try {
+    mock.projects[0].unit.mode = '5';
+    await poll();
+  } finally {
+    capture.restore();
+  }
+  assert.deepEqual(targetOf('Living room').props.validValues, [T.OFF, T.COOL]);
+  assert.equal(targetOf('Living room').value, T.COOL);
+  assert.equal(targetOf('Office').value, T.OFF);
+  assert.deepEqual(capture.warnings, []);
+});
+
+const modeSwitch = (mode) =>
+  running.platform.handlers.find((h) => h.constructor.name === 'ModeSwitches').switches.get(mode);
+
+test('mode switches show the mode of the installation, one switch per mode', async () => {
+  const { api } = await start({ modeSwitches: true });
+  const accessory = api.registered.find((a) => a.displayName === 'Climate mode');
+  assert.ok(accessory);
+  const switches = accessory.services.filter((s) => s.UUID === S.Switch.UUID);
+  assert.deepEqual(
+    switches.map((s) => s.getCharacteristic(C.ConfiguredName).value),
+    [
+      'Air conditioning',
+      'Hot air heating',
+      'Radiant floor heating',
+      'Floor cooling and cold air',
+      'Floor heating and hot air',
+    ],
+  );
+  assert.equal(await modeSwitch('4').getCharacteristic(C.On).handleGetRequest(), true);
+  assert.equal(await modeSwitch('1').getCharacteristic(C.On).handleGetRequest(), false);
+});
+
+test('turning a mode switch on changes the mode; the current one cannot be turned off', async () => {
+  await start({ modeSwitches: true, thermostatControl: 'onOff' });
+  await modeSwitch('1').getCharacteristic(C.On).handleSetRequest(true);
+  assert.deepEqual(mock.patches, [{ unit: 9001, mode: '1' }]);
+  assert.equal(modeSwitch('1').getCharacteristic(C.On).value, true);
+  assert.equal(modeSwitch('4').getCharacteristic(C.On).value, false);
+  assert.equal(targetOf('Living room').value, T.COOL); // the thermostats follow the mode
+  mock.patches = [];
+  await modeSwitch('1').getCharacteristic(C.On).handleSetRequest(false);
+  assert.deepEqual(mock.patches, []);
+  await waitFor(() => modeSwitch('1').getCharacteristic(C.On).value === true);
+});
+
+test('mode switches can be limited to some modes and renamed', async () => {
+  const homebridge = createHomebridge();
+  const cached = new FakePlatformAccessory(
+    'Climate mode',
+    hap.uuid.generate('homebridge-koolnova:modes:101'),
+  );
+  cached.addService(S.Switch, 'Hot air heating', 'mode-2');
+  const { api } = await start(
+    {
+      modeSwitches: true,
+      modeSwitchesName: 'Season',
+      modeSwitchModes: ['4', '1'],
+      modeSwitchNames: { 4: 'Winter ☀', 1: 'Floor + air' },
+    },
+    homebridge,
+    [cached],
+  );
+  const switches = cached.services.filter((s) => s.UUID === S.Switch.UUID);
+  assert.deepEqual(
+    switches.map((s) => s.getCharacteristic(C.ConfiguredName).value),
+    ['Winter', 'Floor and air'],
+  );
+  assert.equal(cached.getServiceById(S.Switch, 'mode-2'), undefined);
+  assert.ok(!api.registered.some((a) => a.displayName === 'Season')); // reused from the cache
+});
+
+test('mode changes made outside HomeKit reach the mode switches', async () => {
+  await start({ modeSwitches: true });
+  mock.projects[0].unit.mode = '6';
+  await poll();
+  assert.equal(modeSwitch('6').getCharacteristic(C.On).value, true);
+  assert.equal(modeSwitch('4').getCharacteristic(C.On).value, false);
+});
+
+// --- Modes enabled in Koolnova -------------------------------------------------------------------
+
+const enableModes = (value) => (mock.projects[0].unit.configurations = [{ key: 'TopicModes', value }]);
+
+test('only the modes enabled in Koolnova get a mode switch, and they follow changes', async () => {
+  enableModes('01101010'); // 1, 2, 4 and 6
+  const { api } = await start({ modeSwitches: true });
+  const accessory = api.registered.find((a) => a.displayName === 'Climate mode');
+  const subtypes = () => accessory.services.filter((s) => s.UUID === S.Switch.UUID).map((s) => s.subtype);
+  assert.deepEqual(subtypes(), ['mode-1', 'mode-2', 'mode-4', 'mode-6']);
+  api.updated.length = 0;
+  enableModes('01001110'); // 1, 4, 5 and 6
+  await poll();
+  assert.deepEqual(subtypes().sort(), ['mode-1', 'mode-4', 'mode-5', 'mode-6']);
+  assert.ok(api.updated.includes(accessory));
+});
+
+test('thermostats with modes only offer the HomeKit modes whose Koolnova mode is enabled', async () => {
+  enableModes('00001010'); // 4 and 6: no cooling
+  const { log } = await start();
+  assert.deepEqual(targetOf('Living room').props.validValues, [T.OFF, T.HEAT, T.AUTO]);
+  assert.ok(
+    log.has('warn', 'The mode for cool (Cool (air conditioning)) is not enabled in this installation'),
+  );
+  await assert.rejects(targetOf('Living room').handleSetRequest(T.COOL));
+  assert.deepEqual(mock.patches, []);
+});

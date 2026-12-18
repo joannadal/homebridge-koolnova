@@ -62,3 +62,22 @@ test('modeForState returns the configured Koolnova mode', () => {
   assert.equal(modes.modeForState(T.OFF, map, C), null);
   assert.equal(modes.modeForState(T.COOL, { ...map, cool: null }, C), null);
 });
+
+test('homeKitName removes what HomeKit does not accept in names', () => {
+  assert.equal(modes.homeKitName('Radiant floor + hot air'), 'Radiant floor and hot air');
+  assert.equal(modes.homeKitName('  ☀ Summer! '), 'Summer');
+  assert.equal(modes.homeKitName("Marti's room (2)"), "Marti's room 2");
+  assert.equal(modes.homeKitName('Habitación Martí'), 'Habitación Martí');
+});
+
+test('enabledModes reads the TopicModes setting of the installation', () => {
+  const config = (value) => [
+    { key: 'AllowEco', value: 'false' },
+    { key: 'TopicModes', value },
+  ];
+  assert.deepEqual(modes.enabledModes(config('01101010')), ['1', '2', '4', '6']);
+  assert.deepEqual(modes.enabledModes(config('00001000')), ['4']);
+  assert.equal(modes.enabledModes(config('garbage')), null);
+  assert.equal(modes.enabledModes([]), null);
+  assert.equal(modes.enabledModes(undefined), null);
+});
