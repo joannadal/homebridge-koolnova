@@ -25,6 +25,8 @@ class MockKoolnova {
     this.throttleOnce = false;
     this.accessTtl = 3600;
     this.acceptEmailOnly = false;
+    this.failingProjects = new Set(); // project ids whose zones answer HTTP 500
+    this.emptyProjects = new Set(); // project ids whose zones answer an empty list
     this.projects = [
       {
         id: 101,
@@ -39,8 +41,17 @@ class MockKoolnova {
             temperature: 21.5,
             setpoint_temperature: 22,
             humidity: null,
+            speed: '4',
           },
-          { id: 2, name: 'Bedroom', status: '03', temperature: 20, setpoint_temperature: 21, humidity: null },
+          {
+            id: 2,
+            name: 'Bedroom',
+            status: '03',
+            temperature: 20,
+            setpoint_temperature: 21,
+            humidity: null,
+            speed: '4',
+          },
           {
             id: 3,
             name: 'Office',
@@ -48,6 +59,7 @@ class MockKoolnova {
             temperature: 19.5,
             setpoint_temperature: 20.5,
             humidity: 45,
+            speed: '4',
           },
         ],
       },
@@ -147,7 +159,10 @@ class MockKoolnova {
         this.queued.splice(0).forEach((apply) => apply());
       }
       const project = this.project(url.searchParams.get('project_id'));
-      if (!project) {
+      if (project && this.failingProjects.has(project.id)) {
+        return this.send(res, 500, { detail: 'Server error' });
+      }
+      if (!project || this.emptyProjects.has(project.id)) {
         return this.send(res, 200, { lastPage: 1, currentPage: 1, data: [] });
       }
       const data = project.zones.map((zone) => ({
@@ -164,7 +179,14 @@ class MockKoolnova {
         return this.send(res, 404, { detail: 'Not found.' });
       }
       this.patches.push({ zone: zone.id, ...body });
-      this.queued.push(() => Object.assign(zone, body));
+      this.queued.push(() => {
+        if (body.speed !== undefined) {
+          // The fan speed is shared by the installation.
+          const project = this.projects.find((pr) => pr.zones.includes(zone));
+          project.zones.forEach((z) => (z.speed = body.speed));
+        }
+        Object.assign(zone, body);
+      });
       return this.send(res, 200, zone);
     }
     const unitMatch = p.match(/^\/topics\/(\d+)\/$/);

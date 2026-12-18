@@ -4,6 +4,32 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-18
+
+### Added
+
+- Optional temperature sensor per zone (`temperatureSensors`), for Home app automations based on the room
+  temperature.
+- Optional fan for the fan speed of the installation (`fanSpeed`, `fanName`): low, medium, high or auto.
+- Optional tile colour by demand (`tileColour: "demand"`): heating or cooling only while the room has not
+  reached its target.
+- Zones added or removed in the Koolnova app are added to or removed from HomeKit without restarting.
+- `logChanges` option to log changes made outside HomeKit as normal messages.
+- Releases are published to npm from GitHub Actions with trusted publishing and provenance.
+
+### Changed
+
+- Quieter logs: changes made outside HomeKit (zones switched on or off, setpoints, fan speed) are only
+  logged in debug mode unless `logChanges` is on. Startup, commands from HomeKit, mode and general stop
+  changes, and problems are still logged.
+- Installations are independent: one that cannot be read at startup no longer prevents the others from
+  starting, and is retried on its own.
+
+### Fixed
+
+- An empty answer from Koolnova is treated as a failed read. Before, it could make every zone show as off
+  and, at startup, remove the zones from HomeKit.
+
 ## [1.0.1] - 2026-12-18
 
 ### Fixed
@@ -30,5 +56,6 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.1.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.1.0
 [1.0.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.0.1
 [1.0.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.0.0

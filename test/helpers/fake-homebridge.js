@@ -22,6 +22,14 @@ class FakePlatformAccessory {
   addService(...args) {
     return this._accessory.addService(...args);
   }
+
+  getServiceById(service, subtype) {
+    return this._accessory.getServiceById(service, subtype);
+  }
+
+  removeService(service) {
+    return this._accessory.removeService(service);
+  }
 }
 
 function createLogger() {

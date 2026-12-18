@@ -80,7 +80,7 @@ test('reports the state of each zone', async () => {
 });
 
 test('changes made outside HomeKit reach HomeKit at the next poll', async () => {
-  const { log } = await start();
+  const { log } = await start({ logChanges: true });
   mock.zone(3).status = '03';
   mock.zone(1).temperature = 22;
   mock.zone(2).setpoint_temperature = 23;
@@ -342,4 +342,24 @@ test('never logs the password or the session tokens', async () => {
   assert.ok(!all.includes(mock.password));
   assert.ok(!all.includes(tokens.access_token));
   assert.ok(!all.includes(tokens.refresh_token));
+});
+
+test('changes made outside HomeKit are only logged in debug mode by default', async () => {
+  const { log } = await start();
+  mock.zone(3).status = '03';
+  mock.zone(2).setpoint_temperature = 23;
+  mock.projects[0].unit.mode = '1';
+  await poll();
+  assert.ok(log.has('debug', 'Office: on'));
+  assert.ok(!log.has('info', 'Office: on'));
+  assert.ok(log.has('debug', 'Bedroom: setpoint 21 → 23 °C'));
+  const info = log.lines.filter((l) => l.startsWith('info: '));
+  assert.deepEqual(info, [
+    'info: Logged in to the Koolnova cloud.',
+    'info: Installation "Home": 3 zone(s), mode Radiant floor heating, fan auto.',
+    'info: Added: Living room',
+    'info: Added: Bedroom',
+    'info: Added: Office',
+    'info: Mode: Radiant floor heating → Cool (air conditioning)',
+  ]);
 });
