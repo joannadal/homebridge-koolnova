@@ -1,0 +1,51 @@
+{
+  "name": "homebridge-koolnova",
+  "displayName": "Koolnova",
+  "version": "1.0.0",
+  "description": "Homebridge plugin for Koolnova zoned climate systems (radiant floor, air conditioning) through the Koolnova cloud, with live updates of changes made from the wall thermostats or the Koolnova app.",
+  "main": "index.js",
+  "license": "MIT",
+  "author": "Joan Nadal",
+  "homepage": "https://github.com/joannadal/homebridge-koolnova#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joannadal/homebridge-koolnova.git"
+  },
+  "bugs": {
+    "url": "https://github.com/joannadal/homebridge-koolnova/issues"
+  },
+  "keywords": [
+    "homebridge-plugin",
+    "homebridge",
+    "homekit",
+    "koolnova",
+    "thermostat",
+    "hvac",
+    "climate",
+    "radiant floor",
+    "underfloor heating",
+    "air conditioning"
+  ],
+  "engines": {
+    "node": "^20.18.0 || ^22.10.0 || ^24.0.0 || ^26.0.0",
+    "homebridge": "^1.8.0 || ^2.0.0"
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "config.schema.json",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test --test-reporter=spec test/",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@homebridge/hap-nodejs": "^2.0.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2"
+  }
+}

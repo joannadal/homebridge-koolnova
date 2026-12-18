@@ -1,0 +1,133 @@
+{
+  "pluginAlias": "Koolnova",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Koolnova zones as HomeKit thermostats, through the Koolnova cloud (the account you use in the Koolnova app). Unofficial plugin, not affiliated with Koolnova. See the [README](https://github.com/joannadal/homebridge-koolnova#readme).",
+  "footerDisplay": "The operating mode is shared by every zone of an installation: choosing Heat, Cool or Auto on one zone changes it for all of them. Off only turns off that zone.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Koolnova",
+        "required": true
+      },
+      "username": {
+        "title": "Koolnova username",
+        "type": "string",
+        "description": "The username or email you use to log in to the Koolnova app."
+      },
+      "password": {
+        "title": "Koolnova password",
+        "type": "string",
+        "x-schema-form": { "type": "password" }
+      },
+      "pollInterval": {
+        "title": "Polling interval (seconds)",
+        "type": "integer",
+        "default": 60,
+        "minimum": 15,
+        "maximum": 600,
+        "description": "How often the state is read from Koolnova (one request per installation). Changes made from the wall thermostats or the Koolnova app reach HomeKit within this time."
+      },
+      "modes": {
+        "title": "Koolnova mode for each HomeKit mode",
+        "type": "object",
+        "properties": {
+          "heat": {
+            "title": "Heat",
+            "type": "string",
+            "default": "4",
+            "oneOf": [
+              { "title": "Radiant floor heating", "enum": ["4"] },
+              { "title": "Heat (hot air)", "enum": ["2"] },
+              { "title": "Radiant floor heating + hot air", "enum": ["6"] },
+              { "title": "Not available in HomeKit", "enum": ["none"] }
+            ]
+          },
+          "cool": {
+            "title": "Cool",
+            "type": "string",
+            "default": "1",
+            "oneOf": [
+              { "title": "Cool (air conditioning)", "enum": ["1"] },
+              { "title": "Radiant floor cooling + cold air", "enum": ["5"] },
+              { "title": "Not available in HomeKit", "enum": ["none"] }
+            ]
+          },
+          "auto": {
+            "title": "Auto",
+            "type": "string",
+            "default": "6",
+            "oneOf": [
+              { "title": "Radiant floor heating + hot air", "enum": ["6"] },
+              { "title": "Radiant floor heating", "enum": ["4"] },
+              { "title": "Heat (hot air)", "enum": ["2"] },
+              { "title": "Cool (air conditioning)", "enum": ["1"] },
+              { "title": "Radiant floor cooling + cold air", "enum": ["5"] },
+              { "title": "Not available in HomeKit", "enum": ["none"] }
+            ]
+          }
+        }
+      },
+      "generalSwitch": {
+        "title": "Add a switch for the general stop of the installation",
+        "type": "boolean",
+        "default": false,
+        "description": "On: the installation runs. Off: everything stops (general stop), whatever the state of each zone."
+      },
+      "generalSwitchName": {
+        "title": "Name of the general switch",
+        "type": "string",
+        "placeholder": "Climate control"
+      },
+      "excludeZones": {
+        "title": "Zones not published to HomeKit",
+        "type": "array",
+        "items": { "title": "Zone name (as in the Koolnova app)", "type": "string" }
+      },
+      "installationIds": {
+        "title": "Installations to publish",
+        "type": "array",
+        "description": "Only needed to publish some of the installations of the account. Their ids are logged at startup if one is not found.",
+        "items": { "title": "Installation id", "type": "string" }
+      },
+      "credentialsFile": {
+        "title": "Credentials file",
+        "type": "string",
+        "placeholder": "<Homebridge storage>/koolnova/credentials.json",
+        "description": "Alternative to username and password: a JSON file with \"username\" and \"password\", readable only by the Homebridge user."
+      }
+    }
+  },
+  "layout": [
+    "name",
+    {
+      "type": "fieldset",
+      "title": "Koolnova account",
+      "items": ["username", "password"]
+    },
+    {
+      "type": "fieldset",
+      "title": "HomeKit modes",
+      "items": ["modes.heat", "modes.cool", "modes.auto"]
+    },
+    "pollInterval",
+    "generalSwitch",
+    {
+      "key": "generalSwitchName",
+      "condition": { "functionBody": "return model.generalSwitch === true;" }
+    },
+    {
+      "type": "fieldset",
+      "title": "Advanced",
+      "expandable": true,
+      "items": [
+        { "key": "excludeZones", "type": "array", "items": ["excludeZones[]"] },
+        { "key": "installationIds", "type": "array", "items": ["installationIds[]"] },
+        "credentialsFile"
+      ]
+    }
+  ]
+}
