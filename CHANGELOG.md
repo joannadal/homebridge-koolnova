@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-18
+
+### Added
+
+- Optional connection sensor (`connectionSensor`, `connectionSensorDelay`, `connectionSensorName`): a contact
+  sensor that opens when there has been no data from Koolnova for a while, so that the Home app can send a
+  notification. It also reports outages that started before Homebridge.
+- Type checking of the code in the CI, issue templates and Dependabot.
+
+### Fixed
+
+- Accessories are saved in the Homebridge cache as soon as their services are set up, instead of on the next
+  shutdown (for example after turning the fan or the temperature sensors off).
+
 ## [1.1.1] - 2026-12-18
 
 ### Fixed
@@ -65,6 +79,7 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.2.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.2.0
 [1.1.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.1.1
 [1.1.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.1.0
 [1.0.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.0.1

@@ -40,6 +40,7 @@ thermostats or the Koolnova app show up in Apple Home within a minute**, without
   the zone is off — or, if you prefer, orange and blue only while the room has not reached its target.
 - Optional **temperature sensor** per zone, for Home app automations based on the room temperature.
 - Optional **fan speed** control in each zone (low, medium, high or auto).
+- Optional **connection sensor** that opens when Koolnova stops answering, so that the Home app can notify you.
 - Optional **general switch** for the general stop of the installation.
 - **Several installations** per account, each one independent of the others.
 - Zones added or removed in the Koolnova app show up or go away **without restarting Homebridge**.
@@ -104,23 +105,26 @@ The easiest way is the plugin settings in the Homebridge UI. The equivalent `con
 }
 ```
 
-| Option               | Default             | Description                                                                                                                                                                                                                          |
-| -------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `username`           | —                   | Username or email of your Koolnova app account.                                                                                                                                                                                      |
-| `password`           | —                   | Password of your Koolnova app account.                                                                                                                                                                                               |
-| `pollInterval`       | `60`                | Seconds between reads of the state (15–600). Changes made outside HomeKit appear within this time.                                                                                                                                   |
-| `modes.heat`         | `"4"`               | Koolnova mode used for HomeKit **Heat** (see the table below), or `"none"` to hide Heat.                                                                                                                                             |
-| `modes.cool`         | `"1"`               | Koolnova mode used for HomeKit **Cool**, or `"none"` to hide Cool.                                                                                                                                                                   |
-| `modes.auto`         | `"6"`               | Koolnova mode used for HomeKit **Auto**, or `"none"` to hide Auto.                                                                                                                                                                   |
-| `tileColour`         | `"mode"`            | `"mode"`: tiles are orange (heating) or blue (cooling) while the zone runs in a heating or cooling mode. `"demand"`: only while the room temperature is below (heating) or above (cooling) the target; idle (grey) otherwise.        |
-| `temperatureSensors` | `false`             | Adds a temperature sensor to each zone. The Home app only offers sensors as automation triggers ("when the temperature drops below…").                                                                                               |
-| `fanSpeed`           | `false`             | Adds a fan speed control to each zone (part of the zone's thermostat accessory).                                                                                                                                                     |
-| `generalSwitch`      | `false`             | Adds a switch for the general stop of each installation.                                                                                                                                                                             |
-| `generalSwitchName`  | `"Climate control"` | Name of that switch.                                                                                                                                                                                                                 |
-| `logChanges`         | `false`             | Also log, as normal messages, the zones switched on or off and the setpoints changed outside HomeKit. Otherwise they are only logged in debug mode.                                                                                  |
-| `excludeZones`       | `[]`                | Names of zones (as in the Koolnova app) that should not appear in HomeKit.                                                                                                                                                           |
-| `installationIds`    | all                 | Ids of the installations to publish, for accounts with several. Unknown ids are logged at startup together with the available ones.                                                                                                  |
-| `credentialsFile`    | —                   | Alternative to `username`/`password`: path of a JSON file `{"username": "...", "password": "..."}` readable only by the Homebridge user. If neither is set, `<Homebridge storage>/koolnova/credentials.json` is used when it exists. |
+| Option                  | Default                 | Description                                                                                                                                                                                                                          |
+| ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `username`              | —                       | Username or email of your Koolnova app account.                                                                                                                                                                                      |
+| `password`              | —                       | Password of your Koolnova app account.                                                                                                                                                                                               |
+| `pollInterval`          | `60`                    | Seconds between reads of the state (15–600). Changes made outside HomeKit appear within this time.                                                                                                                                   |
+| `modes.heat`            | `"4"`                   | Koolnova mode used for HomeKit **Heat** (see the table below), or `"none"` to hide Heat.                                                                                                                                             |
+| `modes.cool`            | `"1"`                   | Koolnova mode used for HomeKit **Cool**, or `"none"` to hide Cool.                                                                                                                                                                   |
+| `modes.auto`            | `"6"`                   | Koolnova mode used for HomeKit **Auto**, or `"none"` to hide Auto.                                                                                                                                                                   |
+| `tileColour`            | `"mode"`                | `"mode"`: tiles are orange (heating) or blue (cooling) while the zone runs in a heating or cooling mode. `"demand"`: only while the room temperature is below (heating) or above (cooling) the target; idle (grey) otherwise.        |
+| `temperatureSensors`    | `false`                 | Adds a temperature sensor to each zone. The Home app only offers sensors as automation triggers ("when the temperature drops below…").                                                                                               |
+| `fanSpeed`              | `false`                 | Adds a fan speed control to each zone (part of the zone's thermostat accessory).                                                                                                                                                     |
+| `connectionSensor`      | `false`                 | Adds a contact sensor per installation that opens when there has been no data from Koolnova (the cloud or the control unit) for `connectionSensorDelay` minutes.                                                                     |
+| `connectionSensorDelay` | `10`                    | Minutes without data before the connection sensor opens (1–120).                                                                                                                                                                     |
+| `connectionSensorName`  | `"Koolnova connection"` | Name of that sensor.                                                                                                                                                                                                                 |
+| `generalSwitch`         | `false`                 | Adds a switch for the general stop of each installation.                                                                                                                                                                             |
+| `generalSwitchName`     | `"Climate control"`     | Name of that switch.                                                                                                                                                                                                                 |
+| `logChanges`            | `false`                 | Also log, as normal messages, the zones switched on or off and the setpoints changed outside HomeKit. Otherwise they are only logged in debug mode.                                                                                  |
+| `excludeZones`          | `[]`                    | Names of zones (as in the Koolnova app) that should not appear in HomeKit.                                                                                                                                                           |
+| `installationIds`       | all                     | Ids of the installations to publish, for accounts with several. Unknown ids are logged at startup together with the available ones.                                                                                                  |
+| `credentialsFile`       | —                       | Alternative to `username`/`password`: path of a JSON file `{"username": "...", "password": "..."}` readable only by the Homebridge user. If neither is set, `<Homebridge storage>/koolnova/credentials.json` is used when it exists. |
 
 ### Koolnova modes
 
@@ -157,6 +161,10 @@ differently on your installation.
   the Home app, or show them as separate tiles). Low, medium and high are the three steps of the speed
   slider, and auto is the fan's automatic mode. Turning the fan off or on turns the zone off or on, like the
   thermostat. It shows as blowing air only in the modes that use air.
+- **Connection sensor** (optional): closed while Koolnova answers, open when there has been no data from the
+  cloud, or the control unit has been offline, for `connectionSensorDelay` minutes (10 by default). In the Home
+  app, open the sensor's settings and turn on its notifications to get an alert on your iPhone. It also
+  works when the outage started before Homebridge, as long as the sensor already existed.
 - **New and removed zones.** Zones added in the Koolnova app appear at the next read. A zone that disappears
   is removed from HomeKit after three reads in a row without it, so a hiccup of the cloud never removes
   anything. An empty answer from Koolnova is treated as an error, never as "no zones".
@@ -213,7 +221,7 @@ git clone https://github.com/joannadal/homebridge-koolnova.git
 cd homebridge-koolnova
 npm install
 npm test        # unit and integration tests (fake Koolnova cloud, real HomeKit types)
-npm run lint    # ESLint and Prettier
+npm run lint    # ESLint, Prettier and type checking (TypeScript on the JavaScript code)
 ```
 
 The tests never contact the real Koolnova cloud: `test/helpers/mock-koolnova.js` is a fake API server that
@@ -221,16 +229,17 @@ also simulates the delay with which the real cloud applies changes.
 
 Project layout:
 
-| File                    | Purpose                                                                   |
-| ----------------------- | ------------------------------------------------------------------------- |
-| `index.js`              | Registers the platform with Homebridge.                                   |
-| `lib/platform.js`       | Configuration, discovery of installations and zones, HomeKit accessories. |
-| `lib/installation.js`   | State and polling of one installation, commands.                          |
-| `lib/zone-accessory.js` | A zone as a HomeKit thermostat.                                           |
-| `lib/general-switch.js` | Optional switch for the general stop.                                     |
-| `lib/zone-fan.js`       | Optional fan speed control of a zone.                                     |
-| `lib/modes.js`          | Koolnova modes and their mapping to HomeKit.                              |
-| `lib/api.js`            | Koolnova cloud API client (login, session refresh, requests).             |
+| File                       | Purpose                                                                   |
+| -------------------------- | ------------------------------------------------------------------------- |
+| `index.js`                 | Registers the platform with Homebridge.                                   |
+| `lib/platform.js`          | Configuration, discovery of installations and zones, HomeKit accessories. |
+| `lib/installation.js`      | State and polling of one installation, commands.                          |
+| `lib/zone-accessory.js`    | A zone as a HomeKit thermostat.                                           |
+| `lib/general-switch.js`    | Optional switch for the general stop.                                     |
+| `lib/zone-fan.js`          | Optional fan speed control of a zone.                                     |
+| `lib/connection-sensor.js` | Optional sensor that opens when Koolnova stops answering.                 |
+| `lib/modes.js`             | Koolnova modes and their mapping to HomeKit.                              |
+| `lib/api.js`               | Koolnova cloud API client (login, session refresh, requests).             |
 
 What is known about the Koolnova cloud API:
 

@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement or a new feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like the plugin to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why? How would you use it in the Home app?
+  - type: textarea
+    id: koolnova
+    attributes:
+      label: Is it available in the Koolnova app?
+      description: If so, where and how does it work there?

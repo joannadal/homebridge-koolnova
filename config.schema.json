@@ -96,6 +96,24 @@
         "default": false,
         "description": "Low, medium, high or auto. It matters in the modes that blow air. Turning the fan on or off turns the zone on or off."
       },
+      "connectionSensor": {
+        "title": "Add a connection sensor",
+        "type": "boolean",
+        "default": false,
+        "description": "A contact sensor that opens when there has been no data from Koolnova (the cloud or the control unit) for a while. Turn on its notifications in the Home app to be told about it."
+      },
+      "connectionSensorDelay": {
+        "title": "Open the connection sensor after (minutes)",
+        "type": "integer",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 120
+      },
+      "connectionSensorName": {
+        "title": "Name of the connection sensor",
+        "type": "string",
+        "placeholder": "Koolnova connection"
+      },
       "generalSwitch": {
         "title": "Add a switch for the general stop of the installation",
         "type": "boolean",
@@ -148,6 +166,12 @@
     "tileColour",
     "temperatureSensors",
     "fanSpeed",
+    "connectionSensor",
+    {
+      "type": "fieldset",
+      "items": ["connectionSensorDelay", "connectionSensorName"],
+      "condition": { "functionBody": "return model.connectionSensor === true;" }
+    },
     "generalSwitch",
     {
       "key": "generalSwitchName",

@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Please **remove your username, password and any other personal data** from the logs and the configuration before posting.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Homebridge log
+      description: The lines from `[Koolnova]`, ideally with Homebridge debug mode on (Homebridge UI → Settings → Homebridge Debug Mode).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Plugin configuration
+      description: The `Koolnova` block of config.json, **without the username and password**.
+      render: json
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      placeholder: e.g. 1.2.0
+    validations:
+      required: true
+  - type: input
+    id: homebridge-version
+    attributes:
+      label: Homebridge and Node.js versions
+      placeholder: e.g. Homebridge 2.5.1, Node.js 24.11.0
+    validations:
+      required: true
+  - type: textarea
+    id: installation
+    attributes:
+      label: Your Koolnova installation
+      description: Number of zones, the modes you use (radiant floor, air conditioning…) and whether it works in the Koolnova app.

@@ -245,3 +245,84 @@ test('the fan of 1.1.0 (one per installation) is removed, and fans go when the o
   );
   assert.equal(bedroom.getServiceById(S.Fanv2, 'fan'), undefined);
 });
+
+// --- Accessory cache -----------------------------------------------------------------------------
+
+test('accessories are saved in the Homebridge cache once their services are set up', async () => {
+  const homebridge = createHomebridge();
+  const bedroom = new FakePlatformAccessory('Bedroom', hap.uuid.generate('homebridge-koolnova:zone:2'));
+  const { api } = await start({ temperatureSensors: true }, homebridge, [bedroom]);
+  assert.deepEqual(api.updated.map((a) => a.displayName).sort(), ['Bedroom', 'Living room', 'Office']);
+  api.updated.length = 0;
+  mock.projects[0].zones.push({
+    id: 4,
+    name: 'Kitchen',
+    status: '03',
+    temperature: 21,
+    setpoint_temperature: 21,
+  });
+  await poll();
+  assert.deepEqual(
+    api.updated.map((a) => a.displayName),
+    ['Kitchen'],
+  );
+});
+
+// --- Connection sensor ---------------------------------------------------------------------------
+
+const contact = () => running.platform.handlers.find((h) => h.constructor.name === 'ConnectionSensor');
+const { CONTACT_DETECTED, CONTACT_NOT_DETECTED } = C.ContactSensorState;
+
+test('the connection sensor opens when Koolnova does not answer for a while, and closes again', async () => {
+  const { api, log } = await start({ connectionSensor: true, connectionSensorDelay: 1 });
+  assert.ok(api.registered.some((a) => a.displayName === 'Koolnova connection'));
+  const state = contact().service.getCharacteristic(C.ContactSensorState);
+  assert.equal(await state.handleGetRequest(), CONTACT_DETECTED);
+  mock.down = true;
+  await poll();
+  assert.equal(state.value, CONTACT_DETECTED); // not long enough yet
+  installation().problemSince = Date.now() - 61000;
+  await poll();
+  assert.equal(state.value, CONTACT_NOT_DETECTED);
+  assert.ok(log.has('warn', 'No data from Koolnova for 1 min or more: "Koolnova connection" is open.'));
+  assert.equal(await state.handleGetRequest(), CONTACT_NOT_DETECTED); // works while the zones are stale
+  mock.down = false;
+  await poll();
+  assert.equal(state.value, CONTACT_DETECTED);
+  assert.ok(log.has('info', 'Koolnova is responding again: "Koolnova connection" is closed.'));
+});
+
+test('the connection sensor also opens when the control unit is offline', async () => {
+  await start({ connectionSensor: true, connectionSensorName: 'Climate alarm' });
+  assert.equal(contact().accessory.displayName, 'Climate alarm');
+  mock.projects[0].unit.is_online = false;
+  await poll();
+  assert.ok(installation().problemSince);
+  installation().problemSince = Date.now() - 11 * 60000; // default delay: 10 min
+  await poll();
+  assert.equal(contact().service.getCharacteristic(C.ContactSensorState).value, CONTACT_NOT_DETECTED);
+});
+
+test('a cached connection sensor reports an outage that started before Homebridge', async () => {
+  settings.START_RETRY_MS.splice(0, settings.START_RETRY_MS.length, 100);
+  const homebridge = createHomebridge();
+  const cached = new FakePlatformAccessory(
+    'Koolnova connection',
+    hap.uuid.generate('homebridge-koolnova:connection:101'),
+  );
+  cached.context.connectionSensor = true;
+  mock.down = true;
+  const { platform } = await start({ connectionSensor: true, connectionSensorDelay: 1 }, homebridge, [
+    cached,
+  ]);
+  assert.equal(platform.startupSensors.length, 1);
+  const state = cached.getService(S.ContactSensor).getCharacteristic(C.ContactSensorState);
+  assert.equal(await state.handleGetRequest(), CONTACT_DETECTED);
+  platform.startupProblemSince = Date.now() - 61000;
+  platform.startupSensors.forEach((sensor) => sensor.update());
+  assert.equal(state.value, CONTACT_NOT_DETECTED);
+  mock.down = false;
+  await waitFor(() => platform.installations.length === 1);
+  assert.equal(platform.startupSensors.length, 0);
+  assert.equal(await state.handleGetRequest(), CONTACT_DETECTED);
+});

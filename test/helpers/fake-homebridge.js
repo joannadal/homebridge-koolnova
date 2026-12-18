@@ -56,6 +56,8 @@ function createHomebridge() {
     api.platform = { pluginName, platformName, constructor };
   };
   api.registerPlatformAccessories = (plugin, platform, accessories) => api.registered.push(...accessories);
+  api.updated = [];
+  api.updatePlatformAccessories = (accessories) => api.updated.push(...accessories);
   api.unregisterPlatformAccessories = (plugin, platform, accessories) =>
     api.unregistered.push(...accessories);
   api.cleanup = () => fs.rmSync(storage, { recursive: true, force: true });
