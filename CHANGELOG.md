@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.3] - 2026-12-18
+
+### Added
+
+- A warning in the log if the Homebridge version does not let the plugin accept Heat or Cool from the Home app
+  (a tap on the tile of an on/off thermostat would then show "No Response").
+
 ## [1.3.2] - 2026-12-18
 
 ### Fixed
@@ -115,6 +122,7 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.3.3]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.3
 [1.3.2]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.2
 [1.3.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.1
 [1.3.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.0

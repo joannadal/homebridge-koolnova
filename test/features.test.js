@@ -384,6 +384,19 @@ test('thermostats with modes still reject a mode that is not in their menu', asy
   assert.deepEqual(mock.patches, []);
 });
 
+test('if HAP changes and Heat or Cool cannot be accepted, a single warning is logged', async () => {
+  const proto = hap.Characteristic.prototype;
+  const original = proto.validateClientSuppliedValue;
+  delete proto.validateClientSuppliedValue;
+  try {
+    const { log } = await start({ thermostatControl: 'onOff' });
+    const warnings = log.lines.filter((l) => l.includes('does not let the plugin accept Heat or Cool'));
+    assert.equal(warnings.length, 1);
+  } finally {
+    proto.validateClientSuppliedValue = original;
+  }
+});
+
 test('the menu of on/off thermostats never changes, whatever the mode (no HAP warnings)', async () => {
   await start({ thermostatControl: 'onOff' });
   const capture = captureHapWarnings();
