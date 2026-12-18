@@ -45,11 +45,8 @@ async function start(config = {}, homebridge, cached) {
 }
 
 const zone = (name) => running.platform.handlers.find((h) => h.zone && h.zone.name === name);
-const fan = () => running.platform.handlers.find((h) => h.constructor.name === 'FanAccessory');
 const installation = () => running.platform.installations[0];
 const poll = () => installation().poll();
-const isNotAllowed = (e) =>
-  (e && e.hapStatus !== undefined ? e.hapStatus : e) === hap.HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE;
 
 const addHolidayHome = () =>
   mock.projects.push({
@@ -175,54 +172,76 @@ test('tile colour by demand: heating only while the room is below its target', a
   assert.equal(current('Living room').value, CUR.OFF); // 22 = target: not cooling
 });
 
-// --- Fan speed -----------------------------------------------------------------------------------
+// --- Fan speed (per zone) ----------------------------------------------------------------------
 
-test('the fan shows the shared fan speed of the installation', async () => {
-  const { api } = await start({ fanSpeed: true, fanName: 'Ventilation' });
-  assert.ok(api.registered.some((a) => a.displayName === 'Ventilation'));
-  const service = fan().service;
-  assert.equal(await service.getCharacteristic(C.TargetFanState).handleGetRequest(), C.TargetFanState.AUTO);
-  assert.equal(await service.getCharacteristic(C.Active).handleGetRequest(), C.Active.ACTIVE);
-  // Radiant floor heating does not blow air.
-  assert.equal(await service.getCharacteristic(C.CurrentFanState).handleGetRequest(), C.CurrentFanState.IDLE);
+const fanOf = (name) => zone(name).accessory.getServiceById(S.Fanv2, 'fan');
+
+test('each zone gets its own fan with the fan speed of that zone', async () => {
+  const { api } = await start({ fanSpeed: true });
+  assert.equal(api.registered.length, 3); // no separate fan accessory
+  mock.zone(2).speed = '1';
+  await poll();
+  const living = fanOf('Living room');
+  const bedroom = fanOf('Bedroom');
+  assert.ok(zone('Living room').service.linkedServices.includes(living));
+  assert.equal(living.getCharacteristic(C.TargetFanState).value, C.TargetFanState.AUTO);
+  assert.equal(bedroom.getCharacteristic(C.TargetFanState).value, C.TargetFanState.MANUAL);
+  assert.equal(bedroom.getCharacteristic(C.RotationSpeed).value, 1);
+  // Radiant floor heating does not blow air; the office is off.
+  assert.equal(await living.getCharacteristic(C.CurrentFanState).handleGetRequest(), C.CurrentFanState.IDLE);
+  assert.equal(await fanOf('Office').getCharacteristic(C.Active).handleGetRequest(), C.Active.INACTIVE);
   mock.projects[0].unit.mode = '6';
   await poll();
-  assert.equal(service.getCharacteristic(C.CurrentFanState).value, C.CurrentFanState.BLOWING_AIR);
-  mock.projects[0].unit.is_stop = true;
-  await poll();
-  assert.equal(service.getCharacteristic(C.Active).value, C.Active.INACTIVE);
+  assert.equal(living.getCharacteristic(C.CurrentFanState).value, C.CurrentFanState.BLOWING_AIR);
 });
 
-test('the fan speed and auto mode can be changed from HomeKit', async () => {
-  await start({ fanSpeed: true });
-  const service = fan().service;
-  await service.getCharacteristic(C.RotationSpeed).handleSetRequest(3);
-  assert.deepEqual(mock.patches, [{ zone: 1, speed: '3' }]);
-  assert.equal(service.getCharacteristic(C.TargetFanState).value, C.TargetFanState.MANUAL);
+test('the fan speed of a zone can be changed from HomeKit, without touching the other zones', async () => {
+  const { log } = await start({ fanSpeed: true });
+  const fanService = fanOf('Bedroom');
+  await fanService.getCharacteristic(C.RotationSpeed).handleSetRequest(3);
+  assert.deepEqual(mock.patches, [{ zone: 2, speed: '3' }]);
+  assert.equal(fanService.getCharacteristic(C.TargetFanState).value, C.TargetFanState.MANUAL);
+  assert.ok(log.has('info', 'Bedroom: fan speed high from HomeKit'));
   await poll();
-  assert.ok(mock.projects[0].zones.every((z) => z.speed === '3'));
+  assert.equal(mock.zone(2).speed, '3');
+  assert.equal(mock.zone(1).speed, '4');
   mock.patches = [];
-  await service.getCharacteristic(C.TargetFanState).handleSetRequest(C.TargetFanState.AUTO);
-  assert.deepEqual(mock.patches, [{ zone: 1, speed: '4' }]);
+  await fanService.getCharacteristic(C.TargetFanState).handleSetRequest(C.TargetFanState.AUTO);
+  assert.deepEqual(mock.patches, [{ zone: 2, speed: '4' }]);
   await poll();
   mock.patches = [];
-  await service.getCharacteristic(C.TargetFanState).handleSetRequest(C.TargetFanState.MANUAL);
-  assert.deepEqual(mock.patches, [{ zone: 1, speed: '3' }]); // back to the last manual speed
+  await fanService.getCharacteristic(C.TargetFanState).handleSetRequest(C.TargetFanState.MANUAL);
+  assert.deepEqual(mock.patches, [{ zone: 2, speed: '3' }]); // back to the last manual speed
 });
 
-test('the fan cannot be turned off on its own', async () => {
+test('turning the fan off or on turns the zone off or on', async () => {
   await start({ fanSpeed: true });
-  const active = fan().service.getCharacteristic(C.Active);
-  await assert.rejects(active.handleSetRequest(C.Active.INACTIVE), isNotAllowed);
-  assert.deepEqual(mock.patches, []);
-  await active.handleSetRequest(C.Active.ACTIVE); // already active: accepted
+  await fanOf('Bedroom').getCharacteristic(C.Active).handleSetRequest(C.Active.INACTIVE);
+  assert.deepEqual(mock.patches, [{ zone: 2, status: '02' }]);
+  assert.equal(zone('Bedroom').service.getCharacteristic(C.TargetHeatingCoolingState).value, T.OFF);
+  mock.patches = [];
+  await fanOf('Office').getCharacteristic(C.Active).handleSetRequest(C.Active.ACTIVE);
+  assert.deepEqual(mock.patches, [{ zone: 3, status: '03' }]);
+  assert.equal(zone('Office').service.getCharacteristic(C.TargetHeatingCoolingState).value, T.HEAT);
 });
 
 test('fan speed changes made outside HomeKit reach HomeKit', async () => {
   await start({ fanSpeed: true });
-  mock.projects[0].zones.forEach((z) => (z.speed = '1'));
+  mock.zone(1).speed = '2';
   await poll();
-  const service = fan().service;
-  assert.equal(service.getCharacteristic(C.TargetFanState).value, C.TargetFanState.MANUAL);
-  assert.equal(service.getCharacteristic(C.RotationSpeed).value, 1);
+  assert.equal(fanOf('Living room').getCharacteristic(C.TargetFanState).value, C.TargetFanState.MANUAL);
+  assert.equal(fanOf('Living room').getCharacteristic(C.RotationSpeed).value, 2);
+});
+
+test('the fan of 1.1.0 (one per installation) is removed, and fans go when the option is off', async () => {
+  const homebridge = createHomebridge();
+  const oldFan = new FakePlatformAccessory('Fan speed', hap.uuid.generate('homebridge-koolnova:fan:101'));
+  const bedroom = new FakePlatformAccessory('Bedroom', hap.uuid.generate('homebridge-koolnova:zone:2'));
+  bedroom.addService(S.Fanv2, 'Bedroom fan', 'fan');
+  const { api } = await start({}, homebridge, [oldFan, bedroom]);
+  assert.deepEqual(
+    api.unregistered.map((a) => a.displayName),
+    ['Fan speed'],
+  );
+  assert.equal(bedroom.getServiceById(S.Fanv2, 'fan'), undefined);
 });

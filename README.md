@@ -39,7 +39,7 @@ thermostats or the Koolnova app show up in Apple Home within a minute**, without
 - **Tile colours that make sense**: orange when the installation is heating, blue when cooling, grey when
   the zone is off — or, if you prefer, orange and blue only while the room has not reached its target.
 - Optional **temperature sensor** per zone, for Home app automations based on the room temperature.
-- Optional **fan** for the fan speed of the installation (low, medium, high or auto).
+- Optional **fan speed** control in each zone (low, medium, high or auto).
 - Optional **general switch** for the general stop of the installation.
 - **Several installations** per account, each one independent of the others.
 - Zones added or removed in the Koolnova app show up or go away **without restarting Homebridge**.
@@ -114,8 +114,7 @@ The easiest way is the plugin settings in the Homebridge UI. The equivalent `con
 | `modes.auto`         | `"6"`               | Koolnova mode used for HomeKit **Auto**, or `"none"` to hide Auto.                                                                                                                                                                   |
 | `tileColour`         | `"mode"`            | `"mode"`: tiles are orange (heating) or blue (cooling) while the zone runs in a heating or cooling mode. `"demand"`: only while the room temperature is below (heating) or above (cooling) the target; idle (grey) otherwise.        |
 | `temperatureSensors` | `false`             | Adds a temperature sensor to each zone. The Home app only offers sensors as automation triggers ("when the temperature drops below…").                                                                                               |
-| `fanSpeed`           | `false`             | Adds a fan accessory for the fan speed of each installation.                                                                                                                                                                         |
-| `fanName`            | `"Fan speed"`       | Name of that fan.                                                                                                                                                                                                                    |
+| `fanSpeed`           | `false`             | Adds a fan speed control to each zone (part of the zone's thermostat accessory).                                                                                                                                                     |
 | `generalSwitch`      | `false`             | Adds a switch for the general stop of each installation.                                                                                                                                                                             |
 | `generalSwitchName`  | `"Climate control"` | Name of that switch.                                                                                                                                                                                                                 |
 | `logChanges`         | `false`             | Also log, as normal messages, the zones switched on or off and the setpoints changed outside HomeKit. Otherwise they are only logged in debug mode.                                                                                  |
@@ -154,10 +153,10 @@ differently on your installation.
   a zone is actually calling for heat.
 - **Temperature sensors** (optional) show the same room temperature as the thermostat, as a sensor that can
   trigger Home app automations.
-- **Fan** (optional): the speed is shared by every zone of the installation. Low, medium and high are the
-  three steps of the speed slider, and auto is the fan's automatic mode. The fan cannot be turned off on its
-  own: it follows the installation (use the general switch to stop everything). It shows as blowing air only
-  in the modes that use air.
+- **Fan speed** (optional): each zone gets a fan control, linked to its thermostat (open the thermostat in
+  the Home app, or show them as separate tiles). Low, medium and high are the three steps of the speed
+  slider, and auto is the fan's automatic mode. Turning the fan off or on turns the zone off or on, like the
+  thermostat. It shows as blowing air only in the modes that use air.
 - **New and removed zones.** Zones added in the Koolnova app appear at the next read. A zone that disappears
   is removed from HomeKit after three reads in a row without it, so a hiccup of the cloud never removes
   anything. An empty answer from Koolnova is treated as an error, never as "no zones".
@@ -229,20 +228,20 @@ Project layout:
 | `lib/installation.js`   | State and polling of one installation, commands.                          |
 | `lib/zone-accessory.js` | A zone as a HomeKit thermostat.                                           |
 | `lib/general-switch.js` | Optional switch for the general stop.                                     |
-| `lib/fan-accessory.js`  | Optional fan for the fan speed of the installation.                       |
+| `lib/zone-fan.js`       | Optional fan speed control of a zone.                                     |
 | `lib/modes.js`          | Koolnova modes and their mapping to HomeKit.                              |
 | `lib/api.js`            | Koolnova cloud API client (login, session refresh, requests).             |
 
 What is known about the Koolnova cloud API:
 
-| Purpose                      | Request                                                                                                                                                                                                                                                                                                                             |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Log in                       | `POST /auth/v2/login/` `{"username", "password"}` → `access_token`, `refresh_token` (JWTs)                                                                                                                                                                                                                                          |
-| Refresh the session          | `POST /auth/v2/token/refresh/` `{"refresh"}` → `access`                                                                                                                                                                                                                                                                             |
-| Installations                | `GET /projects/?page=1&page_size=50` → `data[]` with `id`, `name`, `topic.id`                                                                                                                                                                                                                                                       |
-| Zones and installation state | `GET /topics/sensors/?project_id=<id>&page=1&page_size=50` → `data[]` with `id`, `name`, `status` (`"03"` on, `"02"` off), `temperature`, `setpoint_temperature`, `humidity`, `speed` (`"1"` low, `"2"` medium, `"3"` high, `"4"` auto; shared by the installation), and `topic_info` (`mode`, `is_stop`, `is_online`, `last_sync`) |
-| Change a zone                | `PATCH /topics/sensors/<zone id>/` `{"status"}`, `{"setpoint_temperature"}` or `{"speed"}` (the speed applies to the whole installation)                                                                                                                                                                                            |
-| Change the installation      | `PATCH /topics/<topic id>/` `{"mode"}` or `{"is_stop"}`                                                                                                                                                                                                                                                                             |
+| Purpose                      | Request                                                                                                                                                                                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Log in                       | `POST /auth/v2/login/` `{"username", "password"}` → `access_token`, `refresh_token` (JWTs)                                                                                                                                                                                                              |
+| Refresh the session          | `POST /auth/v2/token/refresh/` `{"refresh"}` → `access`                                                                                                                                                                                                                                                 |
+| Installations                | `GET /projects/?page=1&page_size=50` → `data[]` with `id`, `name`, `topic.id`                                                                                                                                                                                                                           |
+| Zones and installation state | `GET /topics/sensors/?project_id=<id>&page=1&page_size=50` → `data[]` with `id`, `name`, `status` (`"03"` on, `"02"` off), `temperature`, `setpoint_temperature`, `humidity`, `speed` (`"1"` low, `"2"` medium, `"3"` high, `"4"` auto), and `topic_info` (`mode`, `is_stop`, `is_online`, `last_sync`) |
+| Change a zone                | `PATCH /topics/sensors/<zone id>/` `{"status"}`, `{"setpoint_temperature"}` or `{"speed"}`                                                                                                                                                                                                              |
+| Change the installation      | `PATCH /topics/<topic id>/` `{"mode"}` or `{"is_stop"}`                                                                                                                                                                                                                                                 |
 
 Requests need a `User-Agent` of their own (the API answers generic HTTP client user agents with a 404) and
 `Authorization: Bearer <access token>`.

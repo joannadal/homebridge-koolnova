@@ -356,7 +356,7 @@ test('changes made outside HomeKit are only logged in debug mode by default', as
   const info = log.lines.filter((l) => l.startsWith('info: '));
   assert.deepEqual(info, [
     'info: Logged in to the Koolnova cloud.',
-    'info: Installation "Home": 3 zone(s), mode Radiant floor heating, fan auto.',
+    'info: Installation "Home": 3 zone(s), mode Radiant floor heating.',
     'info: Added: Living room',
     'info: Added: Bedroom',
     'info: Added: Office',

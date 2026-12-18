@@ -91,15 +91,10 @@
         "description": "The Home app only offers sensors as automation triggers (\"when the temperature rises above…\")."
       },
       "fanSpeed": {
-        "title": "Add a fan for the fan speed of the installation",
+        "title": "Add a fan speed control to each zone",
         "type": "boolean",
         "default": false,
-        "description": "Low, medium, high or auto, shared by every zone. It matters in the modes that blow air."
-      },
-      "fanName": {
-        "title": "Name of the fan",
-        "type": "string",
-        "placeholder": "Fan speed"
+        "description": "Low, medium, high or auto. It matters in the modes that blow air. Turning the fan on or off turns the zone on or off."
       },
       "generalSwitch": {
         "title": "Add a switch for the general stop of the installation",
@@ -153,10 +148,6 @@
     "tileColour",
     "temperatureSensors",
     "fanSpeed",
-    {
-      "key": "fanName",
-      "condition": { "functionBody": "return model.fanSpeed === true;" }
-    },
     "generalSwitch",
     {
       "key": "generalSwitchName",

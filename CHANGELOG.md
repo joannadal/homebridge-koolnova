@@ -4,13 +4,22 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-18
+
+### Fixed
+
+- The fan speed belongs to each zone, not to the installation: `fanSpeed` now adds a fan speed control to
+  each zone (linked to its thermostat) instead of one fan per installation, which only changed the speed of
+  the first zone. The fan accessory added by 1.1.0 is removed automatically, and `fanName` is no longer used.
+  Turning a zone's fan off or on turns the zone off or on.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added
 
 - Optional temperature sensor per zone (`temperatureSensors`), for Home app automations based on the room
   temperature.
-- Optional fan for the fan speed of the installation (`fanSpeed`, `fanName`): low, medium, high or auto.
+- Optional fan for the fan speed (`fanSpeed`, `fanName`): low, medium, high or auto.
 - Optional tile colour by demand (`tileColour: "demand"`): heating or cooling only while the room has not
   reached its target.
 - Zones added or removed in the Koolnova app are added to or removed from HomeKit without restarting.
@@ -56,6 +65,7 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.1.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.1.1
 [1.1.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.1.0
 [1.0.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.0.1
 [1.0.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.0.0

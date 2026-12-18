@@ -179,14 +179,7 @@ class MockKoolnova {
         return this.send(res, 404, { detail: 'Not found.' });
       }
       this.patches.push({ zone: zone.id, ...body });
-      this.queued.push(() => {
-        if (body.speed !== undefined) {
-          // The fan speed is shared by the installation.
-          const project = this.projects.find((pr) => pr.zones.includes(zone));
-          project.zones.forEach((z) => (z.speed = body.speed));
-        }
-        Object.assign(zone, body);
-      });
+      this.queued.push(() => Object.assign(zone, body));
       return this.send(res, 200, zone);
     }
     const unitMatch = p.match(/^\/topics\/(\d+)\/$/);
