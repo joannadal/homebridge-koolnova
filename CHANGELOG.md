@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] - 2026-12-18
+
+### Fixed
+
+- On/off thermostats can be turned on with a tap on their tile: the Home app sends Heat or Cool (the "on"
+  mode it remembers), which was rejected as invalid ("No Response"). They are now taken as "on".
+
 ## [1.3.1] - 2026-12-18
 
 ### Changed
@@ -108,6 +115,7 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.3.2]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.2
 [1.3.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.1
 [1.3.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.0
 [1.2.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.2.0

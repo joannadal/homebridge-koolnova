@@ -365,6 +365,25 @@ test('on/off thermostats turn the zone on and off without changing the mode', as
   assert.deepEqual(mock.patches, [{ zone: 1, status: '02' }]);
 });
 
+test('a tap on the tile (Heat or Cool from the Home app) turns an on/off thermostat on', async () => {
+  await start({ thermostatControl: 'onOff' });
+  const fromHomeApp = {}; // a connection: HAP only checks values written by a controller
+  await targetOf('Office').handleSetRequest(T.HEAT, fromHomeApp);
+  assert.deepEqual(mock.patches, [{ zone: 3, status: '03' }]);
+  assert.equal(targetOf('Office').value, T.AUTO);
+  await targetOf('Office').handleSetRequest(T.OFF, fromHomeApp);
+  mock.patches = [];
+  await targetOf('Office').handleSetRequest(T.COOL, fromHomeApp);
+  assert.deepEqual(mock.patches, [{ zone: 3, status: '03' }]);
+  assert.equal(targetOf('Office').value, T.AUTO);
+});
+
+test('thermostats with modes still reject a mode that is not in their menu', async () => {
+  await start({ modes: { cool: 'none' } });
+  await assert.rejects(targetOf('Living room').handleSetRequest(T.COOL, {}));
+  assert.deepEqual(mock.patches, []);
+});
+
 test('the menu of on/off thermostats never changes, whatever the mode (no HAP warnings)', async () => {
   await start({ thermostatControl: 'onOff' });
   const capture = captureHapWarnings();
