@@ -304,10 +304,22 @@ test('reads the account from a credentials file when it is not in the config', a
   assert.equal(running.platform.installations.length, 1);
 });
 
-test('without credentials it logs a clear error and retries later instead of crashing', async () => {
+test('without credentials it logs a clear error and does not start', async () => {
   running = await startPlugin({ apiBaseUrl: mock.baseUrl });
   assert.equal(running.platform.installations.length, 0);
-  assert.ok(running.log.has('error', 'No Koolnova account configured'));
+  assert.ok(running.log.has('error', 'The plugin will not start until it is configured.'));
+  assert.equal(running.platform.startTimer, null);
+  assert.equal(mock.calls.login + mock.calls.projects, 0);
+});
+
+test('wrong credentials are retried later instead of crashing', async () => {
+  running = await startPlugin({
+    username: mock.username,
+    password: 'not-the-password',
+    apiBaseUrl: mock.baseUrl,
+  });
+  assert.equal(running.platform.installations.length, 0);
+  assert.ok(running.log.has('error', 'Retrying in 60 s.'));
   assert.ok(running.platform.startTimer);
 });
 

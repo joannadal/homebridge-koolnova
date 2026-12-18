@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-18
+
+### Fixed
+
+- Without a Koolnova account configured, the plugin logs a single error and does not start, instead of
+  retrying every 10 minutes.
+
+### Changed
+
+- The CI also tests on Node.js 26.
+
 ## [1.0.0] - 2026-12-18
 
 ### Added
@@ -19,4 +30,5 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.0.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.0.1
 [1.0.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.0.0

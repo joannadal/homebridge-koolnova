@@ -160,14 +160,14 @@ differently on your installation.
 
 ## Troubleshooting
 
-| Message in the log                                              | What to do                                                                                                                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Koolnova rejected the login … check the username and password` | Log in to the Koolnova app with the same username and password. The plugin retries after 1, 2, 5 and then every 10 minutes.                      |
-| `No Koolnova account configured`                                | Fill in `username` and `password` (or `credentialsFile`).                                                                                        |
-| `Could not read the state from Koolnova`                        | The cloud could not be reached. It is logged once (and then every 30 failures); the zones show "No Response" if it lasts. It recovers by itself. |
-| `The Koolnova control unit is offline`                          | The control unit lost its connection to the cloud: check its Wi-Fi in the Koolnova app.                                                          |
-| `Koolnova did not apply …`                                      | Koolnova accepted a command but the installation did not change in 90 seconds. Try the same change in the Koolnova app.                          |
-| `Installation(s) … not found`                                   | Check `installationIds` against the list of available installations in the same message.                                                         |
+| Message in the log                                                       | What to do                                                                                                                                       |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Koolnova rejected the login … check the username and password`          | Log in to the Koolnova app with the same username and password. The plugin retries after 1, 2, 5 and then every 10 minutes.                      |
+| `No Koolnova account configured … will not start until it is configured` | Fill in `username` and `password` (or `credentialsFile`) and restart Homebridge.                                                                 |
+| `Could not read the state from Koolnova`                                 | The cloud could not be reached. It is logged once (and then every 30 failures); the zones show "No Response" if it lasts. It recovers by itself. |
+| `The Koolnova control unit is offline`                                   | The control unit lost its connection to the cloud: check its Wi-Fi in the Koolnova app.                                                          |
+| `Koolnova did not apply …`                                               | Koolnova accepted a command but the installation did not change in 90 seconds. Try the same change in the Koolnova app.                          |
+| `Installation(s) … not found`                                            | Check `installationIds` against the list of available installations in the same message.                                                         |
 
 Start Homebridge with debug logging (`-D`, or **Homebridge Debug Mode** in the UI settings) to also see
 temperature changes and every read.

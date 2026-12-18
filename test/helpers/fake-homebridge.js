@@ -65,7 +65,7 @@ async function startPlugin(config, homebridge = createHomebridge(), cachedAccess
   );
   cachedAccessories.forEach((accessory) => platform.configureAccessory(accessory));
   homebridge.api.emit('didFinishLaunching');
-  await waitFor(() => platform.installations.length > 0 || platform.startTimer);
+  await waitFor(() => platform.installations.length > 0 || platform.startTimer || platform.unconfigured);
   return { platform, ...homebridge };
 }
 
