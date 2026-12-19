@@ -6,12 +6,12 @@
   "footerDisplay": "The operating mode is shared by every zone of an installation: choosing Heat, Cool or Auto on one zone changes it for all of them. Off only turns off that zone.",
   "schema": {
     "type": "object",
+    "required": ["name"],
     "properties": {
       "name": {
         "title": "Name",
         "type": "string",
-        "default": "Koolnova",
-        "required": true
+        "default": "Koolnova"
       },
       "username": {
         "title": "Koolnova username",
