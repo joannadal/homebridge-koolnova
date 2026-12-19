@@ -2,6 +2,8 @@
 
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { MockKoolnova } = require('./helpers/mock-koolnova');
 const {
   hap,
@@ -325,6 +327,115 @@ test('a cached connection sensor reports an outage that started before Homebridg
   await waitFor(() => platform.installations.length === 1);
   assert.equal(platform.startupSensors.length, 0);
   assert.equal(await state.handleGetRequest(), CONTACT_DETECTED);
+});
+
+test('the connection sensor counts an offline control unit from when Koolnova lost it', async () => {
+  const { log } = await start({ connectionSensor: true });
+  mock.projects[0].unit.is_online = false;
+  mock.projects[0].unit.offline_since = new Date(Date.now() - 20 * 60000).toISOString();
+  await poll();
+  // Offline for 20 minutes already: the sensor opens at once (default delay: 10 min).
+  assert.equal(contact().service.getCharacteristic(C.ContactSensorState).value, CONTACT_NOT_DETECTED);
+  assert.ok(log.has('warn', 'The Koolnova control unit is offline.'));
+  mock.projects[0].unit.is_online = true;
+  mock.projects[0].unit.offline_since = null;
+  await poll();
+  assert.equal(contact().service.getCharacteristic(C.ContactSensorState).value, CONTACT_DETECTED);
+});
+
+test('an offline_since in the future or unreadable is ignored', async () => {
+  await start();
+  mock.projects[0].unit.is_online = false;
+  mock.projects[0].unit.offline_since = 'not a date';
+  const before = Date.now();
+  await poll();
+  assert.ok(installation().problemSince >= before);
+  mock.projects[0].unit.offline_since = new Date(Date.now() + 3600000).toISOString();
+  await poll();
+  assert.ok(installation().problemSince >= before && installation().problemSince <= Date.now());
+});
+
+const HOUR = 3600000;
+
+test('frozen data: no temperature change for frozenDataHours opens the connection sensor', async () => {
+  const { log } = await start({ connectionSensor: true, frozenDataHours: 24 });
+  const state = contact().service.getCharacteristic(C.ContactSensorState);
+  await poll();
+  assert.equal(state.value, CONTACT_DETECTED);
+  installation().tempsChangedAt = Date.now() - 25 * HOUR;
+  await poll();
+  assert.equal(state.value, CONTACT_NOT_DETECTED); // no extra waiting time
+  assert.ok(log.has('warn', 'No room temperature has changed for 24 h'));
+  assert.ok(log.has('warn', 'The room temperatures look frozen: "Koolnova connection" is open.'));
+  // The thermostats keep working: the data is still there.
+  assert.equal(
+    await zone('Living room').service.getCharacteristic(C.CurrentTemperature).handleGetRequest(),
+    21.5,
+  );
+  mock.projects[0].zones[1].temperature = 20.5;
+  await poll();
+  assert.equal(state.value, CONTACT_DETECTED);
+  assert.ok(log.has('info', 'Room temperatures are changing again.'));
+  assert.ok(log.has('info', 'The room temperatures are changing again: "Koolnova connection" is closed.'));
+});
+
+test('frozen data is not checked unless frozenDataHours is set', async () => {
+  const { storage, log } = await start({ connectionSensor: true });
+  installation().tempsChangedAt = Date.now() - 1000 * HOUR;
+  await poll();
+  assert.equal(installation().frozen, false);
+  assert.equal(contact().service.getCharacteristic(C.ContactSensorState).value, CONTACT_DETECTED);
+  assert.equal(fs.existsSync(path.join(storage, 'koolnova', 'state.json')), false);
+  assert.ok(!log.has('warn', 'No room temperature has changed'));
+});
+
+test('frozen data survives a restart: the last temperatures are saved', async () => {
+  const homebridge = createHomebridge();
+  const file = path.join(homebridge.storage, 'koolnova', 'state.json');
+  await start({ frozenDataHours: 24 }, homebridge);
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'))['101'];
+  assert.deepEqual(saved.temps, { 1: 21.5, 2: 20, 3: 19.5 });
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  running.api.emit('shutdown');
+  running.api.cleanup();
+
+  // Same temperatures as 30 hours ago: frozen from the first read after the restart.
+  const restarted = createHomebridge();
+  fs.mkdirSync(path.join(restarted.storage, 'koolnova'), { recursive: true });
+  fs.writeFileSync(
+    path.join(restarted.storage, 'koolnova', 'state.json'),
+    JSON.stringify({ 101: { ...saved, changedAt: Date.now() - 30 * HOUR } }),
+  );
+  const { log } = await start({ frozenDataHours: 24, connectionSensor: true }, restarted);
+  assert.equal(installation().frozen, true);
+  assert.ok(log.has('warn', 'No room temperature has changed for 24 h'));
+  assert.equal(contact().service.getCharacteristic(C.ContactSensorState).value, CONTACT_NOT_DETECTED);
+});
+
+test('saved temperatures that differ from the current ones restart the count', async () => {
+  const homebridge = createHomebridge();
+  fs.mkdirSync(path.join(homebridge.storage, 'koolnova'), { recursive: true });
+  fs.writeFileSync(
+    path.join(homebridge.storage, 'koolnova', 'state.json'),
+    JSON.stringify({ 101: { changedAt: Date.now() - 30 * HOUR, temps: { 1: 18, 2: 20, 3: 19.5 } } }),
+  );
+  await start({ frozenDataHours: 24 }, homebridge);
+  assert.equal(installation().frozen, false);
+  assert.ok(Date.now() - installation().tempsChangedAt < 60000);
+});
+
+test('turning a fan on during the general stop only starts its own zone', async () => {
+  await start({ fanSpeed: true });
+  mock.projects[0].unit.is_stop = true;
+  await poll();
+  mock.patches = [];
+  await fanOf('Office').getCharacteristic(C.Active).handleSetRequest(C.Active.ACTIVE);
+  assert.deepEqual(mock.patches, [
+    { zone: 1, status: '02' },
+    { zone: 2, status: '02' },
+    { unit: 9001, is_stop: false },
+    { zone: 3, status: '03' },
+  ]);
 });
 
 // --- On/off thermostats and mode switches ---------------------------------------------------------

@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-19
+
+### Added
+
+- `frozenDataHours`: when no room temperature changes for that many hours, a warning is logged and the
+  connection sensor opens (the control unit has probably lost its room thermostats while Koolnova keeps
+  reporting the last temperatures). The last temperatures are kept across restarts in
+  `<Homebridge storage>/koolnova/state.json`. Off by default.
+
+### Changed
+
+- Turning a zone on from HomeKit during the general stop no longer starts the other zones that were still on
+  in Koolnova (they looked off in HomeKit): they are turned off before the stop is lifted.
+- Commands from HomeKit run one after another, so that a scene that turns on several zones during the general
+  stop lifts it only once.
+- The connection sensor counts an offline control unit from the moment Koolnova lost it (`offline_since`), also
+  when that happened before Homebridge started.
+
 ## [1.3.3] - 2026-12-18
 
 ### Added
@@ -122,6 +140,7 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.4.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.4.0
 [1.3.3]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.3
 [1.3.2]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.2
 [1.3.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.3.1

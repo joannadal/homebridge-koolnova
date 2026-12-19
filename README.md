@@ -43,7 +43,8 @@ thermostats or the Koolnova app show up in Apple Home within a minute**, without
   controls if you prefer.
 - Optional **temperature sensor** per zone, for Home app automations based on the room temperature.
 - Optional **fan speed** control in each zone (low, medium, high or auto).
-- Optional **connection sensor** that opens when Koolnova stops answering, so that the Home app can notify you.
+- Optional **connection sensor** that opens when Koolnova stops answering (or, optionally, when the room
+  temperatures freeze), so that the Home app can notify you.
 - Optional **general switch** for the general stop of the installation.
 - **Several installations** per account, each one independent of the others.
 - Zones added or removed in the Koolnova app show up or go away **without restarting Homebridge**.
@@ -129,6 +130,7 @@ The easiest way is the plugin settings in the Homebridge UI. The equivalent `con
 | `connectionSensor`      | `false`                 | Adds a contact sensor per installation that opens when there has been no data from Koolnova (the cloud or the control unit) for `connectionSensorDelay` minutes.                                                                                                                                                                                |
 | `connectionSensorDelay` | `10`                    | Minutes without data before the connection sensor opens (1–120).                                                                                                                                                                                                                                                                                |
 | `connectionSensorName`  | `"Koolnova connection"` | Name of that sensor.                                                                                                                                                                                                                                                                                                                            |
+| `frozenDataHours`       | `0`                     | Hours without any change in the room temperatures after which the data is considered frozen (1–168; `0`: never). Then a warning is logged and the connection sensor opens. See below.                                                                                                                                                           |
 | `generalSwitch`         | `false`                 | Adds a switch for the general stop of each installation.                                                                                                                                                                                                                                                                                        |
 | `generalSwitchName`     | `"Climate control"`     | Name of that switch.                                                                                                                                                                                                                                                                                                                            |
 | `logChanges`            | `false`                 | Also log, as normal messages, the zones switched on or off and the setpoints changed outside HomeKit. Otherwise they are only logged in debug mode.                                                                                                                                                                                             |
@@ -168,8 +170,11 @@ differently on your installation.
   is the mode of the installation. Turning another one on changes the mode of every zone; the switch of the
   current mode cannot be turned off, because the installation always has a mode. Useful with Siri ("turn on
   radiant floor heating") and in scenes and automations.
-- **Off turns off only that zone.** Heat, Cool or Auto on a zone that is off turns it back on (and clears the
-  general stop if it was on).
+- **Off turns off only that zone.** Heat, Cool or Auto on a zone that is off turns it back on.
+- **General stop.** While the general stop is on, every zone shows as off. Turning a zone on from HomeKit
+  lifts the stop, and first turns off the other zones that were still on in Koolnova (they looked off in
+  HomeKit), so that only the zone you turned on starts. Zones excluded with `excludeZones` are not touched.
+  To resume every zone as it was, use the general switch instead.
 - **One target temperature.** Koolnova zones have a single setpoint in every mode, so Auto shows one
   temperature instead of a range.
 - **Tile colour.** By default it follows the mode of the installation (orange for heating modes, blue for
@@ -185,7 +190,14 @@ differently on your installation.
 - **Connection sensor** (optional): closed while Koolnova answers, open when there has been no data from the
   cloud, or the control unit has been offline, for `connectionSensorDelay` minutes (10 by default). In the Home
   app, open the sensor's settings and turn on its notifications to get an alert on your iPhone. It also
-  works when the outage started before Homebridge, as long as the sensor already existed.
+  works when the outage started before Homebridge, as long as the sensor already existed, and it counts an
+  offline control unit from the moment Koolnova lost it.
+- **Frozen data** (optional, `frozenDataHours`): sometimes the control unit loses its room thermostats but keeps
+  reporting the last temperatures, so everything looks fine while nothing is regulated. With
+  `frozenDataHours` set (for example `24`), if no room temperature changes for that long the plugin logs a
+  warning and opens the connection sensor at once; it closes as soon as a temperature changes. Restarting the
+  control unit usually fixes it. The last temperatures are kept in `<Homebridge storage>/koolnova/state.json`,
+  so a restart of Homebridge does not restart the count.
 - **New and removed zones.** Zones added in the Koolnova app appear at the next read. A zone that disappears
   is removed from HomeKit after three reads in a row without it, so a hiccup of the cloud never removes
   anything. An empty answer from Koolnova is treated as an error, never as "no zones".
@@ -196,6 +208,8 @@ differently on your installation.
   apply a command, the plugin shows the real value again and logs a warning.
 - **General switch** (optional): on means the installation is running; off sets the general stop, and every
   zone shows as off while it is on.
+- **Commands run one at a time**, in the order they arrive, so that a scene that changes several zones does
+  not send the same change twice.
 - **"No Response".** If the state cannot be read for three polling intervals (at least 3 minutes), or the
   Koolnova control unit reports that it is offline, the zones show "No Response" until the data is fresh
   again.
@@ -214,14 +228,15 @@ differently on your installation.
 
 ## Troubleshooting
 
-| Message in the log                                                       | What to do                                                                                                                                       |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Koolnova rejected the login … check the username and password`          | Log in to the Koolnova app with the same username and password. The plugin retries after 1, 2, 5 and then every 10 minutes.                      |
-| `No Koolnova account configured … will not start until it is configured` | Fill in `username` and `password` (or `credentialsFile`) and restart Homebridge.                                                                 |
-| `Could not read the state from Koolnova`                                 | The cloud could not be reached. It is logged once (and then every 30 failures); the zones show "No Response" if it lasts. It recovers by itself. |
-| `The Koolnova control unit is offline`                                   | The control unit lost its connection to the cloud: check its Wi-Fi in the Koolnova app.                                                          |
-| `Koolnova did not apply …`                                               | Koolnova accepted a command but the installation did not change in 90 seconds. Try the same change in the Koolnova app.                          |
-| `Installation(s) … not found`                                            | Check `installationIds` against the list of available installations in the same message.                                                         |
+| Message in the log                                                       | What to do                                                                                                                                                                                        |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Koolnova rejected the login … check the username and password`          | Log in to the Koolnova app with the same username and password. The plugin retries after 1, 2, 5 and then every 10 minutes.                                                                       |
+| `No Koolnova account configured … will not start until it is configured` | Fill in `username` and `password` (or `credentialsFile`) and restart Homebridge.                                                                                                                  |
+| `Could not read the state from Koolnova`                                 | The cloud could not be reached. It is logged once (and then every 30 failures); the zones show "No Response" if it lasts. It recovers by itself.                                                  |
+| `The Koolnova control unit is offline`                                   | The control unit lost its connection to the cloud: check its Wi-Fi in the Koolnova app.                                                                                                           |
+| `No room temperature has changed for … h`                                | The control unit may have lost the room thermostats (only with `frozenDataHours`). Check the temperatures in the Koolnova app and restart the control unit (switch its power off for 30 seconds). |
+| `Koolnova did not apply …`                                               | Koolnova accepted a command but the installation did not change in 90 seconds. Try the same change in the Koolnova app.                                                                           |
+| `Installation(s) … not found`                                            | Check `installationIds` against the list of available installations in the same message.                                                                                                          |
 
 The log only shows the startup, the commands sent from HomeKit, changes of mode and general stop, and
 problems. Set `logChanges` to also see the changes made outside HomeKit, or start Homebridge with debug
@@ -265,14 +280,14 @@ Project layout:
 
 What is known about the Koolnova cloud API:
 
-| Purpose                      | Request                                                                                                                                                                                                                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Log in                       | `POST /auth/v2/login/` `{"username", "password"}` → `access_token`, `refresh_token` (JWTs)                                                                                                                                                                                                              |
-| Refresh the session          | `POST /auth/v2/token/refresh/` `{"refresh"}` → `access`                                                                                                                                                                                                                                                 |
-| Installations                | `GET /projects/?page=1&page_size=50` → `data[]` with `id`, `name`, `topic.id`                                                                                                                                                                                                                           |
-| Zones and installation state | `GET /topics/sensors/?project_id=<id>&page=1&page_size=50` → `data[]` with `id`, `name`, `status` (`"03"` on, `"02"` off), `temperature`, `setpoint_temperature`, `humidity`, `speed` (`"1"` low, `"2"` medium, `"3"` high, `"4"` auto), and `topic_info` (`mode`, `is_stop`, `is_online`, `last_sync`) |
-| Change a zone                | `PATCH /topics/sensors/<zone id>/` `{"status"}`, `{"setpoint_temperature"}` or `{"speed"}`                                                                                                                                                                                                              |
-| Change the installation      | `PATCH /topics/<topic id>/` `{"mode"}` or `{"is_stop"}`                                                                                                                                                                                                                                                 |
+| Purpose                      | Request                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Log in                       | `POST /auth/v2/login/` `{"username", "password"}` → `access_token`, `refresh_token` (JWTs)                                                                                                                                                                                                                               |
+| Refresh the session          | `POST /auth/v2/token/refresh/` `{"refresh"}` → `access`                                                                                                                                                                                                                                                                  |
+| Installations                | `GET /projects/?page=1&page_size=50` → `data[]` with `id`, `name`, `topic.id`                                                                                                                                                                                                                                            |
+| Zones and installation state | `GET /topics/sensors/?project_id=<id>&page=1&page_size=50` → `data[]` with `id`, `name`, `status` (`"03"` on, `"02"` off), `temperature`, `setpoint_temperature`, `humidity`, `speed` (`"1"` low, `"2"` medium, `"3"` high, `"4"` auto), and `topic_info` (`mode`, `is_stop`, `is_online`, `offline_since`, `last_sync`) |
+| Change a zone                | `PATCH /topics/sensors/<zone id>/` `{"status"}`, `{"setpoint_temperature"}` or `{"speed"}`                                                                                                                                                                                                                               |
+| Change the installation      | `PATCH /topics/<topic id>/` `{"mode"}` or `{"is_stop"}`                                                                                                                                                                                                                                                                  |
 
 Requests need a `User-Agent` of their own (the API answers generic HTTP client user agents with a 404) and
 `Authorization: Bearer <access token>`.

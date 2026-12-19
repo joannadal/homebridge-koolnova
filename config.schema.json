@@ -175,6 +175,14 @@
         "type": "string",
         "placeholder": "Koolnova connection"
       },
+      "frozenDataHours": {
+        "title": "Warn about frozen temperatures after (hours)",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 168,
+        "description": "If no room temperature changes for this long, the control unit has probably lost its room thermostats: a warning is logged and the connection sensor opens. 0: never. 24 is a good value."
+      },
       "generalSwitch": {
         "title": "Add a switch for the general stop of the installation",
         "type": "boolean",
@@ -249,6 +257,7 @@
       "items": ["connectionSensorDelay", "connectionSensorName"],
       "condition": { "functionBody": "return model.connectionSensor === true;" }
     },
+    "frozenDataHours",
     "generalSwitch",
     {
       "key": "generalSwitchName",
