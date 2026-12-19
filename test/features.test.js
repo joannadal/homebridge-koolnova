@@ -424,15 +424,13 @@ test('saved temperatures that differ from the current ones restart the count', a
   assert.ok(Date.now() - installation().tempsChangedAt < 60000);
 });
 
-test('turning a fan on during the general stop only starts its own zone', async () => {
+test('turning a fan on during the general stop lifts it and turns its zone on', async () => {
   await start({ fanSpeed: true });
   mock.projects[0].unit.is_stop = true;
   await poll();
   mock.patches = [];
   await fanOf('Office').getCharacteristic(C.Active).handleSetRequest(C.Active.ACTIVE);
   assert.deepEqual(mock.patches, [
-    { zone: 1, status: '02' },
-    { zone: 2, status: '02' },
     { unit: 9001, is_stop: false },
     { zone: 3, status: '03' },
   ]);

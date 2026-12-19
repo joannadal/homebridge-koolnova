@@ -171,10 +171,10 @@ differently on your installation.
   current mode cannot be turned off, because the installation always has a mode. Useful with Siri ("turn on
   radiant floor heating") and in scenes and automations.
 - **Off turns off only that zone.** Heat, Cool or Auto on a zone that is off turns it back on.
-- **General stop.** While the general stop is on, every zone shows as off. Turning a zone on from HomeKit
-  lifts the stop, and first turns off the other zones that were still on in Koolnova (they looked off in
-  HomeKit), so that only the zone you turned on starts. Zones excluded with `excludeZones` are not touched.
-  To resume every zone as it was, use the general switch instead.
+- **General stop.** While the general stop is on, Koolnova reports every zone as off, and so does HomeKit.
+  Turning a zone on from HomeKit lifts the stop and turns that zone on, but the control unit then also turns
+  back on, by itself and within a few minutes, the zones that were on before the stop: this is how Koolnova
+  works, and the plugin cannot know which zones those are. Turn them off afterwards if you do not want them.
 - **One target temperature.** Koolnova zones have a single setpoint in every mode, so Auto shows one
   temperature instead of a range.
 - **Tile colour.** By default it follows the mode of the installation (orange for heating modes, blue for

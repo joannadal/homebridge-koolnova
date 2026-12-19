@@ -165,8 +165,11 @@ class MockKoolnova {
       if (!project || this.emptyProjects.has(project.id)) {
         return this.send(res, 200, { lastPage: 1, currentPage: 1, data: [] });
       }
+      // Like the real cloud: during the general stop every zone is reported as off, and the zones that were
+      // on come back when the stop is lifted.
       const data = project.zones.map((zone) => ({
         ...zone,
+        status: project.unit.is_stop ? '02' : zone.status,
         is_removed: false,
         topic_info: { ...project.unit },
       }));

@@ -161,20 +161,18 @@ test('the general stop shows every zone as off; turning a zone on clears it', as
   assert.equal(value('Living room', C.TargetHeatingCoolingState), T.OFF);
   const general = running.platform.handlers.find((h) => !h.zone);
   assert.equal(general.service.getCharacteristic(C.On).value, false);
+  assert.equal(value('Bedroom', C.TargetHeatingCoolingState), T.OFF);
   await write('Office', C.TargetHeatingCoolingState, T.HEAT);
-  // Living room and Bedroom were on in Koolnova (but off in HomeKit): they are turned off first, so that
-  // only Office starts when the stop is lifted.
   assert.deepEqual(mock.patches, [
-    { zone: 1, status: '02' },
-    { zone: 2, status: '02' },
     { unit: 9001, is_stop: false },
     { zone: 3, status: '03' },
   ]);
   assert.equal(general.service.getCharacteristic(C.On).value, true);
+  // Koolnova resumes by itself the zones that were on before the stop.
   await poll();
   assert.equal(value('Office', C.TargetHeatingCoolingState), T.HEAT);
-  assert.equal(value('Living room', C.TargetHeatingCoolingState), T.OFF);
-  assert.equal(value('Bedroom', C.TargetHeatingCoolingState), T.OFF);
+  assert.equal(value('Living room', C.TargetHeatingCoolingState), T.HEAT);
+  assert.equal(value('Bedroom', C.TargetHeatingCoolingState), T.HEAT);
 });
 
 test('a scene that turns on several zones during the general stop lifts it once', async () => {
@@ -184,20 +182,17 @@ test('a scene that turns on several zones during the general stop lifts it once'
   mock.patches = [];
   await Promise.all([
     write('Office', C.TargetHeatingCoolingState, T.HEAT),
-    write('Living room', C.TargetHeatingCoolingState, T.HEAT),
+    write('Bedroom', C.TargetHeatingCoolingState, T.HEAT),
   ]);
   assert.deepEqual(mock.patches, [
-    { zone: 1, status: '02' },
-    { zone: 2, status: '02' },
     { unit: 9001, is_stop: false },
     { zone: 3, status: '03' },
-    { zone: 1, status: '03' },
+    { zone: 2, status: '03' },
   ]);
-  assert.ok(log.has('info', 'General stop lifted to turn Office on; turned off first so that they stay off'));
+  assert.ok(log.has('info', 'General stop lifted to turn Office on: Koolnova also resumes the zones'));
   await poll();
   assert.equal(value('Office', C.TargetHeatingCoolingState), T.HEAT);
-  assert.equal(value('Living room', C.TargetHeatingCoolingState), T.HEAT);
-  assert.equal(value('Bedroom', C.TargetHeatingCoolingState), T.OFF);
+  assert.equal(value('Bedroom', C.TargetHeatingCoolingState), T.HEAT);
 });
 
 test('commands run one after another and a failed one does not block the next', async () => {
