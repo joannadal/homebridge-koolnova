@@ -49,6 +49,9 @@ async function start(config = {}, homebridge, cached) {
 const zone = (name) => running.platform.handlers.find((h) => h.zone && h.zone.name === name);
 const installation = () => running.platform.installations[0];
 const poll = () => installation().poll();
+// Never compare whole accessories in assertions: when such an assertion fails, Node.js describes the objects,
+// which are linked to the whole platform, and the test process runs out of memory. Compare names instead.
+const names = (accessories) => accessories.map((a) => a.displayName);
 
 const addHolidayHome = () =>
   mock.projects.push({
@@ -69,7 +72,7 @@ test('an empty answer at startup is an error and never removes the cached zones'
   mock.emptyProjects.add(101);
   const { platform, api, log } = await start({}, homebridge, cached);
   assert.equal(platform.installations.length, 0);
-  assert.deepEqual(api.unregistered, []);
+  assert.deepEqual(names(api.unregistered), []);
   assert.ok(log.has('error', 'Koolnova returned no zones'));
   assert.ok(platform.startTimer);
 });
@@ -92,11 +95,11 @@ test('an installation that cannot be read does not block the others, and is retr
   const { platform, api, log } = await start({}, homebridge, [lounge]);
   assert.equal(platform.installations.length, 1);
   assert.ok(zone('Living room'));
-  assert.deepEqual(api.unregistered, []); // the cached zone of the failing installation is kept
+  assert.deepEqual(names(api.unregistered), []); // the cached zone of the failing installation is kept
   assert.ok(log.has('error', 'Could not read the installation "Holiday home"'));
   mock.failingProjects.delete(202);
   await waitFor(() => platform.installations.length === 2);
-  assert.equal(zone('Lounge').accessory, lounge);
+  assert.ok(zone('Lounge').accessory === lounge, 'the cached accessory is reused');
   assert.equal(
     await zone('Lounge').service.getCharacteristic(C.TargetHeatingCoolingState).handleGetRequest(),
     T.COOL,
@@ -122,7 +125,7 @@ test('zones added in Koolnova appear without restarting, removed ones go after s
   await poll();
   mock.projects[0].zones.push(office); // back before the third read: nothing is removed
   await poll();
-  assert.deepEqual(api.unregistered, []);
+  assert.deepEqual(names(api.unregistered), []);
 
   mock.projects[0].zones = mock.projects[0].zones.filter((z) => z.id !== 3);
   await poll();
@@ -179,9 +182,9 @@ test('a cached zone missing at startup that comes back keeps its accessory', asy
   assert.equal(zone('Office'), undefined);
   mock.projects[0].zones.push(removed);
   await poll();
-  assert.deepEqual(api.unregistered, []);
+  assert.deepEqual(names(api.unregistered), []);
   assert.ok(log.has('info', 'Office is back in Koolnova'));
-  assert.equal(zone('Office').accessory, office);
+  assert.ok(zone('Office').accessory === office, 'the cached accessory is reused');
   assert.equal(running.platform.handlers.filter((h) => h.accessory === office).length, 1);
   assert.equal(
     await zone('Office').service.getCharacteristic(C.CurrentTemperature).handleGetRequest(),
@@ -195,13 +198,13 @@ test('a cached installation missing from the list at startup is kept, and publis
   const lounge = cachedZone('Lounge', 21, '202');
   const { platform, api, log } = await start({}, homebridge, [lounge]);
   assert.equal(platform.installations.length, 1);
-  assert.deepEqual(api.unregistered, []);
+  assert.deepEqual(names(api.unregistered), []);
   assert.ok(log.has('warn', "Installation 202 is missing from Koolnova's list of installations"));
   addHolidayHome();
   await waitFor(() => platform.installations.length === 2);
   assert.ok(log.has('info', 'Installation "Holiday home" is back in Koolnova'));
-  assert.equal(zone('Lounge').accessory, lounge);
-  assert.deepEqual(api.unregistered, []);
+  assert.ok(zone('Lounge').accessory === lounge, 'the cached accessory is reused');
+  assert.deepEqual(names(api.unregistered), []);
 });
 
 test('a cached installation still missing after several lists is removed', async () => {

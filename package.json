@@ -42,7 +42,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node --test --test-reporter=spec test/api.test.js test/modes.test.js test/platform.test.js test/features.test.js",
+    "test": "node --test --test-timeout=30000 --test-reporter=spec test/api.test.js test/modes.test.js test/platform.test.js test/features.test.js",
     "lint": "eslint . && prettier --check . && tsc -p tsconfig.json",
     "format": "prettier --write .",
     "typecheck": "tsc -p tsconfig.json"

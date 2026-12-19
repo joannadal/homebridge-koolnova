@@ -326,7 +326,7 @@ test('reuses cached accessories and removes the ones that no longer exist', asyn
     api.unregistered.map((a) => a.displayName),
     ['Old zone'],
   );
-  assert.equal(zoneHandler('Living room').accessory, cachedZone);
+  assert.ok(zoneHandler('Living room').accessory === cachedZone, 'the cached accessory is reused');
 });
 
 test('reads the account from a credentials file when it is not in the config', async () => {
