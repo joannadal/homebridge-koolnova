@@ -1,5 +1,6 @@
 # homebridge-koolnova
 
+[![verified-by-homebridge](https://img.shields.io/badge/_-verified-blueviolet?color=%23491F59&style=flat&logoColor=%23FFFFFF&logo=homebridge)](https://github.com/homebridge/homebridge/wiki/Verified-Plugins)
 [![npm](https://img.shields.io/npm/v/homebridge-koolnova)](https://www.npmjs.com/package/homebridge-koolnova)
 [![CI](https://github.com/joannadal/homebridge-koolnova/actions/workflows/ci.yml/badge.svg)](https://github.com/joannadal/homebridge-koolnova/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -200,7 +201,9 @@ differently on your installation.
   so a restart of Homebridge does not restart the count.
 - **New and removed zones.** Zones added in the Koolnova app appear at the next read. A zone that disappears
   is removed from HomeKit after three reads in a row without it, so a hiccup of the cloud never removes
-  anything. An empty answer from Koolnova is treated as an error, never as "no zones".
+  anything. The same applies at startup: a zone or installation known from Homebridge's cache that is missing
+  from Koolnova's first answer is kept (a missing zone shows "No Response") and removed only if it is still
+  missing after three reads. An empty answer from Koolnova is treated as an error, never as "no zones".
 - **Latency.** The control unit updates the Koolnova cloud within seconds of a change, and the plugin reads it
   every `pollInterval` seconds: changes made outside HomeKit appear within about a minute with the default.
   After a command from HomeKit the plugin re-reads the state 5 seconds later, and keeps showing the requested

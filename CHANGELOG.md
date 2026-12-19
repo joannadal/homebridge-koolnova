@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.3] - 2026-12-19
+
+### Changed
+
+- At startup, a cached zone or installation that is missing from Koolnova's first answer is no longer removed
+  from HomeKit straight away: it is kept (a missing zone shows "No Response") and removed only if it is still
+  missing after three reads, as while running. Suggested in the Homebridge verification review.
+- A Donate button in the Homebridge UI (`funding` in `package.json`) and the _Verified by Homebridge_ badge in
+  the README.
+
 ## [1.4.2] - 2026-12-19
 
 ### Changed
@@ -157,6 +167,7 @@ All notable changes to this project are documented in this file. The format is b
 - "No Response" when the Koolnova cloud or the control unit cannot be reached.
 - Credentials in the plugin settings or in a separate file; session tokens kept in a private file.
 
+[1.4.3]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.4.3
 [1.4.2]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.4.2
 [1.4.1]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.4.1
 [1.4.0]: https://github.com/joannadal/homebridge-koolnova/releases/tag/v1.4.0

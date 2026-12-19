@@ -1,7 +1,7 @@
 {
   "name": "homebridge-koolnova",
   "displayName": "Koolnova",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Homebridge plugin for Koolnova zoned climate systems (radiant floor, air conditioning) through the Koolnova cloud, with live updates of changes made from the wall thermostats or the Koolnova app.",
   "main": "index.js",
   "license": "MIT",
@@ -13,6 +13,10 @@
   },
   "bugs": {
     "url": "https://github.com/joannadal/homebridge-koolnova/issues"
+  },
+  "funding": {
+    "type": "paypal",
+    "url": "https://www.paypal.me/joannadal"
   },
   "keywords": [
     "homebridge-plugin",

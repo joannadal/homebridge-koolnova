@@ -136,6 +136,100 @@ test('zones added in Koolnova appear without restarting, removed ones go after s
   assert.ok(log.has('info', 'Removed: Office (no longer in Koolnova)'));
 });
 
+const cachedZone = (name, zoneId, installationId = '101') => {
+  const accessory = new FakePlatformAccessory(name, hap.uuid.generate(`homebridge-koolnova:zone:${zoneId}`));
+  accessory.context = { zoneId: String(zoneId), installationId };
+  return accessory;
+};
+
+test('a cached zone missing at startup is kept as "No Response" and removed after several reads', async () => {
+  const homebridge = createHomebridge();
+  const office = cachedZone('Office', 3);
+  const excluded = cachedZone('Bedroom', 2);
+  mock.projects[0].zones = mock.projects[0].zones.filter((z) => z.id !== 3);
+  const { api, log } = await start({ excludeZones: ['Bedroom'] }, homebridge, [office, excluded]);
+  // An excluded zone goes at once; a missing one is kept.
+  assert.deepEqual(
+    api.unregistered.map((a) => a.displayName),
+    ['Bedroom'],
+  );
+  assert.ok(log.has('warn', "Office is missing from Koolnova's answer"));
+  const handler = running.platform.handlers.find((h) => h.accessory === office);
+  assert.ok(handler);
+  await assert.rejects(
+    handler.service.getCharacteristic(C.TargetHeatingCoolingState).handleGetRequest(),
+    (e) => (e && e.hapStatus !== undefined ? e.hapStatus : e) === hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE,
+  );
+  await poll();
+  assert.equal(api.unregistered.length, 1);
+  await poll(); // the third read without it
+  assert.deepEqual(
+    api.unregistered.map((a) => a.displayName),
+    ['Bedroom', 'Office'],
+  );
+  assert.ok(!running.platform.handlers.some((h) => h.accessory === office));
+  assert.ok(log.has('info', 'Removed: Office (no longer in Koolnova)'));
+});
+
+test('a cached zone missing at startup that comes back keeps its accessory', async () => {
+  const homebridge = createHomebridge();
+  const office = cachedZone('Office', 3);
+  const removed = mock.projects[0].zones.splice(2, 1)[0];
+  const { api, log } = await start({}, homebridge, [office]);
+  assert.equal(zone('Office'), undefined);
+  mock.projects[0].zones.push(removed);
+  await poll();
+  assert.deepEqual(api.unregistered, []);
+  assert.ok(log.has('info', 'Office is back in Koolnova'));
+  assert.equal(zone('Office').accessory, office);
+  assert.equal(running.platform.handlers.filter((h) => h.accessory === office).length, 1);
+  assert.equal(
+    await zone('Office').service.getCharacteristic(C.CurrentTemperature).handleGetRequest(),
+    removed.temperature,
+  );
+});
+
+test('a cached installation missing from the list at startup is kept, and published when it is back', async () => {
+  settings.START_RETRY_MS.splice(0, settings.START_RETRY_MS.length, 50);
+  const homebridge = createHomebridge();
+  const lounge = cachedZone('Lounge', 21, '202');
+  const { platform, api, log } = await start({}, homebridge, [lounge]);
+  assert.equal(platform.installations.length, 1);
+  assert.deepEqual(api.unregistered, []);
+  assert.ok(log.has('warn', "Installation 202 is missing from Koolnova's list of installations"));
+  addHolidayHome();
+  await waitFor(() => platform.installations.length === 2);
+  assert.ok(log.has('info', 'Installation "Holiday home" is back in Koolnova'));
+  assert.equal(zone('Lounge').accessory, lounge);
+  assert.deepEqual(api.unregistered, []);
+});
+
+test('a cached installation still missing after several lists is removed', async () => {
+  settings.START_RETRY_MS.splice(0, settings.START_RETRY_MS.length, 50);
+  const homebridge = createHomebridge();
+  const lounge = cachedZone('Lounge', 21, '202');
+  const { platform, api, log } = await start({}, homebridge, [lounge]);
+  await waitFor(() => api.unregistered.length > 0);
+  assert.deepEqual(
+    api.unregistered.map((a) => a.displayName),
+    ['Lounge'],
+  );
+  assert.ok(log.has('info', 'Removed installation 202 (no longer in Koolnova): Lounge'));
+  assert.equal(platform.missingInstallations.size, 0);
+  assert.ok(mock.calls.projects >= 3);
+});
+
+test('an installation left out of installationIds is removed at once', async () => {
+  const homebridge = createHomebridge();
+  const lounge = cachedZone('Lounge', 21, '202');
+  addHolidayHome();
+  const { api } = await start({ installationIds: ['101'] }, homebridge, [lounge]);
+  assert.deepEqual(
+    api.unregistered.map((a) => a.displayName),
+    ['Lounge'],
+  );
+});
+
 // --- Temperature sensors -------------------------------------------------------------------------
 
 test('optional temperature sensors follow the room temperature', async () => {
